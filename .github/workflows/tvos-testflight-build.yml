@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SPDX-FileCopyrightText: 2026 ugfugl.io
+
+name: tvOS TestFlight Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      flavour:
+        description: Compiled tvOS flavour
+        required: true
+        type: choice
+        options: [beta, production]
+        default: production
+      expected_sha:
+        description:
+          Reserved release-candidate HEAD with direct Verify and CodeQL
+        required: true
+        type: string
+      marketing_version:
+        description: Shared CalVer, for example 2026.10.8
+        required: true
+        type: string
+      build_number:
+        description: New increasing Apple build number, for example 3
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+  security-events: read
+
+concurrency:
+  group: glimmer-tvos-testflight-build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  EXPECTED_SHA: ${{ inputs.expected_sha }}
+  # IOS_* names are the shared TestFlight tooling contract; TESTFLIGHT_PLATFORM selects tvOS.
+  IOS_FLAVOUR: ${{ inputs.flavour }}
+  IOS_VERSION: ${{ inputs.marketing_version }}
+  IOS_BUILD_NUMBER: ${{ inputs.build_number }}
+  TESTFLIGHT_PLATFORM: tvos
+  DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+
+jobs:
+  archive:
+    if: >-
+      github.repository == 'Se7enbrc/glimmer' && github.ref ==
+      'refs/heads/release-candidate'
+    runs-on:
+      ${{ github.repository == 'Se7enbrc/glimmer' && github.event_name ==
+      'workflow_dispatch' && github.ref == 'refs/heads/release-candidate' &&
+      contains(fromJSON('["Se7enbrc","glimmer-ugfugl-io-release[bot]"]'),
+      github.actor) &&
+      contains(fromJSON('["Se7enbrc","glimmer-ugfugl-io-release[bot]"]'),
+      github.triggering_actor) && 'glimmer-native-m4' || 'macos-26' }}
+    timeout-minutes: 40
+    steps:
+      - name: Verify M4 admission
+        if: runner.environment == 'self-hosted'
+        env:
+          GLIMMER_M4_ADMISSION: ${{ secrets.GLIMMER_M4_ADMISSION }}
+        run: /Library/GlimmerActions/accept-job.sh --require-proof
+
+      - name: Check out only this candidate workflow commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Prepare pinned runtime
+        uses: ./.github/actions/mise # zizmor: ignore[self-repository]
+        with:
+          tools: python aqua:cli/cli
+          cache: "false"
+
+      - name: Require candidate context and exact-commit Verify and CodeQL
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ios-testflight.py build-gate
+      - name: Restore credential-free archive compiler cache
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ${{ runner.temp }}/tvos-testflight-derived/CompilationCache.noindex
+            ${{ runner.temp }}/tvos-testflight-derived/SourcePackages
+          key:
+            tvos-testflight-v2-${{ runner.os }}-${{ runner.arch }}-xcode26.6-${{
+            inputs.flavour }}-${{ hashFiles('**/Package.resolved',
+            'Package.swift', 'third_party/**', '**/*.xcconfig',
+            '**/project.pbxproj') }}
+          restore-keys:
+            tvos-testflight-v2-${{ runner.os }}-${{ runner.arch }}-xcode26.6-${{
+            inputs.flavour }}-${{ hashFiles('**/Package.resolved',
+            'Package.swift', 'third_party/**', '**/*.xcconfig',
+            '**/project.pbxproj') }}
+      - name: Archive without distribution credentials
+        run: |
+          python3 scripts/ios-testflight.py archive \
+            --source "$GITHUB_WORKSPACE" --archive "$RUNNER_TEMP/Glimmer.xcarchive"
+      - name: Save credential-free archive compiler cache
+        if: steps.cache.outputs.cache-hit != 'true'
+        # Same-ref action receives only unsigned cache paths.
+        uses: ./.github/actions/cache-save # zizmor: ignore[self-repository]
+        with:
+          path: |
+            ${{ runner.temp }}/tvos-testflight-derived/CompilationCache.noindex
+            ${{ runner.temp }}/tvos-testflight-derived/SourcePackages
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Seal source identity, archive and matching symbols
+        run: |
+          python3 scripts/ios-testflight.py seal \
+            --archive "$RUNNER_TEMP/Glimmer.xcarchive" --output "$RUNNER_TEMP/tvos-unsigned"
+      - name: Persist unsigned archive and symbols for explicit selection
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tvos-unsigned-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tvos-unsigned/*
+          if-no-files-found: error
+          retention-days: 1
+      - name: Persist credential-free build evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name:
+            tvos-build-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/tvos-testflight-archive.log
+            ${{ runner.temp }}/tvos-testflight-toolchain.txt
+            ${{ runner.temp }}/tvos-testflight-checks.json
+          retention-days: 1

@@ -18,6 +18,7 @@ check-package-boundary:
 check-project-boundaries:
 	@if [ -f Package.swift ] || [ -d GlimmerEngine ]; then $(TOOLS) python3 scripts/check-engine-boundary.py --projects-only; fi
 	@if [ -f Package.swift ] || [ -d GlimmerEngine ]; then $(TOOLS) python3 scripts/check-ios-boundary.py; fi
+	@if [ -f tvOS/Glimmer.xcodeproj/project.pbxproj ]; then $(TOOLS) python3 scripts/check-tvos-boundary.py; fi
 
 check-portable:
 	@$(TOOLS) actionlint

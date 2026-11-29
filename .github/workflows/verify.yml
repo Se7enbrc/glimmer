@@ -314,6 +314,32 @@ jobs:
           make ios-device 2>&1 | tee iOS/build/logs/device.log
           if grep -E '(^|[[:space:]])warning:' iOS/build/logs/device.log; then exit 1; fi
 
+      - name: Build production Apple TV app without signing
+        if: contains(fromJSON(needs.changes.outputs.tasks), 'device')
+        env:
+          XCODE_XCCONFIG_FILE: ${{ runner.temp }}/glimmer-cache.xcconfig
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -o pipefail
+          [ -f tvOS/Makefile ] || exit 0
+          mkdir -p tvOS/build/logs
+          make tvos-device 2>&1 | tee tvOS/build/logs/device.log
+          if grep -E '(^|[[:space:]])warning:' tvOS/build/logs/device.log; then exit 1; fi
+
+      - name: Build Apple TV Simulator test products
+        if: contains(fromJSON(needs.changes.outputs.tasks), 'device')
+        env:
+          XCODE_XCCONFIG_FILE: ${{ runner.temp }}/glimmer-cache.xcconfig
+        timeout-minutes: 10
+        shell: bash
+        run: |
+          set -o pipefail
+          [ -f tvOS/Makefile ] || exit 0
+          mkdir -p tvOS/build/logs
+          make tvos-build-tests 2>&1 | tee tvOS/build/logs/simulator-tests.log
+          if grep -E '(^|[[:space:]])warning:' tvOS/build/logs/simulator-tests.log; then exit 1; fi
+
       - name: Save package results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -322,6 +348,7 @@ jobs:
           path: |
             build/logs/
             iOS/build/logs/
+            tvOS/build/logs/
           if-no-files-found: ignore
           retention-days: 1
 

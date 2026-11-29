@@ -215,20 +215,23 @@ jobs:
           mkdir -p "$trap"
           tar -C "$trap" -xzf "$RUNNER_TEMP/swift-framework-traps/frameworks.tgz"
 
-      - name: Build both apps, login item and privileged helper
+      - name: Build every app, login item and privileged helper
         if: steps.changes.outputs.scan == 'true' && matrix.language == 'swift'
         env:
           # Keep package resolution outside the compiler tracer.
-          # Both builds have separate products; the wrapper traces every production compiler.
+          # Each build has separate products; the wrapper traces every production compiler.
           DYLD_INSERT_LIBRARIES: ""
         run: |
           make -j2 app helper-build CONFIG=Debug SWIFTC="$PWD/scripts/codeql-swiftc.sh" &
           mac=$!
           if [ -f iOS/Makefile ]; then make ios-app CONFIG=Debug; fi &
           ios=$!
+          if [ -f tvOS/Makefile ]; then make tvos-app CONFIG=Debug; fi &
+          tvos=$!
           status=0
           wait "$mac" || status=$?
           wait "$ios" || status=$?
+          wait "$tvos" || status=$?
           exit "$status"
 
       # Only imported modules and their lazily extracted declarations are kept;

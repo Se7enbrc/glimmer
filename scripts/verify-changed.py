@@ -82,6 +82,8 @@ def pr_tasks(paths, base, ios_project, mac_project):
                 tasks.add("device")
             if "iOS/" in mac_project or "path = iOS;" in mac_project:
                 tasks.add("mac")
+        elif path.startswith("tvOS/"):
+            tasks.add("device")
         elif path.startswith("scripts/tests/") or path in {"renovate.json", ".markdownlint.json", ".prettierignore"}:
             # The portable and native tooling suites exercise these inputs.
             continue

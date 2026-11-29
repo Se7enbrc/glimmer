@@ -6,7 +6,7 @@ import PackageDescription
 
 let package = Package(
     name: "Glimmer",
-    platforms: [.macOS(.v15), .iOS(.v26)],
+    platforms: [.macOS(.v15), .iOS(.v26), .tvOS(.v26)],
     products: [.library(name: "GlimmerEngine", targets: ["GlimmerEngine"])],
     targets: [
         .target(name: "GlimmerEngine", path: "GlimmerEngine"),
