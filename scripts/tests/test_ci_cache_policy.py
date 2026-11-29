@@ -21,6 +21,7 @@ class CICachePolicyTests(FixtureTestCase):
             self.assertIn(field, action)
         self.assertNotIn("$GITHUB_SHA", action)
         self.assertNotIn("build/Build/", action)
+        self.assertNotIn(".build", action)
         self.assertIn("Package.resolved", action)
         self.assertIn("third_party/**", action)
         self.assertIn("test \"$(xcodebuild -version | sed -n '1p')\" = 'Xcode 26.6'", action)

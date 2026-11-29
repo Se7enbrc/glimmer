@@ -32,7 +32,7 @@ runs:
       run: |
         test "$(xcodebuild -version | sed -n '1p')" = 'Xcode 26.6'
         xcode=$(/usr/libexec/PlistBuddy -c 'Print :ProductBuildVersion' "$DEVELOPER_DIR/../version.plist")
-        prefix="compiler-v2-${RUNNER_OS}-${RUNNER_ARCH}-${ImageOS}-${xcode}-${VARIANT}-${LOCKS}"
+        prefix="compiler-v3-${RUNNER_OS}-${RUNNER_ARCH}-${ImageOS}-${xcode}-${VARIANT}-${LOCKS}"
         printf 'prefix=%s\nkey=%s\n' "$prefix" "$prefix" >> "$GITHUB_OUTPUT"
         {
           echo 'paths<<CACHE_PATHS'
@@ -42,7 +42,6 @@ runs:
           echo 'iOS/build/production/DerivedData/CompilationCache.noindex'
           echo 'iOS/build/ci/DerivedData/SourcePackages'
           echo 'iOS/build/ci/DerivedData/CompilationCache.noindex'
-          echo '.build'
           echo 'CACHE_PATHS'
         } >> "$GITHUB_OUTPUT"
     - name: Restore unsigned compiler state
