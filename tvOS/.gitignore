@@ -1,0 +1,11 @@
+build/
+.build/
+.swiftpm/
+DerivedData/
+xcuserdata/
+.DS_Store
+__pycache__/
+Config/Signing.local.xcconfig
+*.provisionprofile
+*.ipa
+*.dSYM/

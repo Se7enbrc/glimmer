@@ -13,3 +13,4 @@ cd "$(dirname "$0")/.."
 # Explicit configurations keep path scopes separate while sharing one rule set.
 swiftlint "$@" --config .swiftlint.yml
 if [ -f iOS/.swiftlint.yml ]; then (cd iOS && swiftlint "$@" --config .swiftlint.yml); fi
+if [ -f tvOS/.swiftlint.yml ]; then (cd tvOS && swiftlint "$@" --config .swiftlint.yml); fi

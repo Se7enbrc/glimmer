@@ -47,7 +47,7 @@ def must_build(paths, base=None):
 
 ROOT = Path(__file__).resolve().parents[1]
 APPLE_LAYOUT = ("Package.swift", "GlimmerEngine", "iOS/Makefile")
-FULL = {"native", "mac", "package", "device", "ios", "fuzz"}
+FULL = {"native", "mac", "package", "device", "ios", "tvos", "fuzz"}
 JOB_TASKS = {
     "checks": {"portable"},
     "verify": {"native"},
@@ -55,6 +55,7 @@ JOB_TASKS = {
     "sequoia": {"compat"},
     "apple-builds": {"package", "device"},
     "ios-core": {"ios"},
+    "tvos-core": {"tvos"},
     "fuzz": {"fuzz"},
 }
 
@@ -82,6 +83,10 @@ def pr_tasks(paths, base, ios_project, mac_project):
                 tasks.add("device")
             if "iOS/" in mac_project or "path = iOS;" in mac_project:
                 tasks.add("mac")
+        elif path.startswith("tvOS/"):
+            tasks.add("tvos")
+            if not path.startswith("tvOS/GlimmerTests/"):
+                tasks.add("device")
         elif path.startswith("scripts/tests/") or path in {"renovate.json", ".markdownlint.json", ".prettierignore"}:
             # The portable and native tooling suites exercise these inputs.
             continue

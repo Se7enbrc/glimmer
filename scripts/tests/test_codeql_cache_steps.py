@@ -80,12 +80,14 @@ class CodeQLCacheStepTests(FixtureTestCase):
 class CodeQLBuildTests(FixtureTestCase):
     def test_independent_builds_overlap_and_either_failure_blocks_analysis(self):
         workflow = (ROOT / ".github/workflows/codeql.yml").read_text()
-        step = workflow.split("      - name: Build both apps, login item and privileged helper\n", 1)[1]
+        step = workflow.split("      - name: Build every app, login item and privileged helper\n", 1)[1]
         shell = textwrap.dedent(step.split("        run: |\n", 1)[1].split("      #", 1)[0])
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "iOS").mkdir()
             (root / "iOS/Makefile").touch()
+            (root / "tvOS").mkdir()
+            (root / "tvOS/Makefile").touch()
             make = root / "make"
             make.write_text('''#!/bin/bash
 set -eu
@@ -94,6 +96,10 @@ if [ "$1" = -j2 ] && [ "$2" = app ] && [ "$3" = helper-build ]; then
   read -r reply < "$FIXTURE/reply"
   touch "$FIXTURE/mac-finished"
   exit "$MAC_STATUS"
+fi
+if [ "$1" = tvos-app ]; then
+  touch "$FIXTURE/tvos-finished"
+  exit "$TVOS_STATUS"
 fi
 [ "$1" = ios-app ]
 read -r ready < "$FIXTURE/ready"
@@ -104,10 +110,10 @@ exit "$IOS_STATUS"
             make.chmod(0o755)
             for name in ("ready", "reply"):
                 os.mkfifo(root / name)
-            for mac, ios in ((0, 0), (65, 0), (0, 66), (65, 66)):
-                with self.subTest(mac=mac, ios=ios):
+            for mac, ios, tvos in ((0, 0, 0), (65, 0, 0), (0, 66, 0), (0, 0, 67), (65, 66, 67)):
+                with self.subTest(mac=mac, ios=ios, tvos=tvos):
                     env = dict(os.environ, PATH=f"{root}:/usr/bin:/bin", FIXTURE=str(root),
-                               MAC_STATUS=str(mac), IOS_STATUS=str(ios))
+                               MAC_STATUS=str(mac), IOS_STATUS=str(ios), TVOS_STATUS=str(tvos))
                     process = subprocess.Popen(["bash", "-euo", "pipefail", "-c", shell], cwd=root,
                                                env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                                start_new_session=True)
@@ -117,7 +123,7 @@ exit "$IOS_STATUS"
                         if process.poll() is None:
                             os.killpg(process.pid, signal.SIGKILL)
                             process.communicate()
-                    self.assertEqual(process.returncode == 0, mac == ios == 0)
-                    for name in ("mac-finished", "ios-finished"):
+                    self.assertEqual(process.returncode == 0, mac == ios == tvos == 0)
+                    for name in ("mac-finished", "ios-finished", "tvos-finished"):
                         self.assertTrue((root / name).exists())
                         (root / name).unlink()

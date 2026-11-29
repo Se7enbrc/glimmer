@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 import unittest
 
-NATIVE = {"test_compare_builds", "test_update_signature", "test_ios_boundary"}
+NATIVE = {"test_compare_builds", "test_update_signature", "test_ios_boundary", "test_tvos_boundary"}
 INTEGRATION = NATIVE | {"test_ci_release", "test_release_candidate_cut",
                         "test_candidate_reservation", "test_git_isolation"}
 

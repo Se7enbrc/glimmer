@@ -1,0 +1,93 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 ugfugl.io
+
+import GlimmerEngine
+import SwiftUI
+
+// Full-screen video with a focus-friendly overlay. Menu toggles the overlay; Disconnect and Quit
+// end the stream, which onDisappear releases through onDismiss.
+struct StreamView: View {
+    @State private var model: StreamSessionModel
+    @Environment(\.scenePhase) private var scenePhase
+    private let onDismiss: () -> Void
+
+    init(launch: StreamLaunch, onDismiss: @escaping () -> Void) {
+        _model = State(initialValue: StreamSessionModel(launch: launch))
+        self.onDismiss = onDismiss
+    }
+
+    var body: some View {
+        StreamSurface { surface in
+            model.start(surface: surface)
+        }
+        .ignoresSafeArea()
+        .overlay { statusOverlay }
+        .overlay { controlOverlay }
+        .onExitCommand { model.toggleControls() }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            model.availabilityChanged(active: phase == .active)
+        }
+        .onDisappear {
+            model.availabilityChanged(active: false)
+            onDismiss()
+        }
+    }
+
+    @ViewBuilder
+    private var statusOverlay: some View {
+        switch model.phase {
+        case .connecting:
+            labeledNotice("Connecting to \(model.launch.pcName)…")
+        case .reconnecting:
+            labeledNotice("Reconnecting to \(model.launch.pcName)…")
+        case .ended(let message):
+            Text(message)
+                .font(.title3)
+                .padding(40)
+                .background(.black.opacity(0.6), in: .rect(cornerRadius: 16))
+                .foregroundStyle(.white)
+        default:
+            EmptyView()
+        }
+    }
+
+    @ViewBuilder
+    private var controlOverlay: some View {
+        if model.controlsVisible, !model.phase.isEnded {
+            VStack {
+                Spacer()
+                HStack(spacing: 24) {
+                    Button("Resume") {
+                        model.resumeInput()
+                    }
+                    Button("Disconnect") {
+                        model.disconnect()
+                        onDismiss()
+                    }
+                    Button("Quit \(model.launch.appName)") {
+                        model.quitGame()
+                        onDismiss()
+                    }
+                }
+                .font(.title3)
+                .buttonBorderShape(.roundedRectangle)
+                .padding(40)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.black.opacity(0.35))
+            .focusSection()
+            .transition(.opacity)
+        }
+    }
+
+    private func labeledNotice(_ text: String) -> some View {
+        VStack(spacing: 16) {
+            ProgressView()
+            Text(text)
+                .font(.title3)
+        }
+        .padding(40)
+        .background(.black.opacity(0.6), in: .rect(cornerRadius: 16))
+        .foregroundStyle(.white)
+    }
+}

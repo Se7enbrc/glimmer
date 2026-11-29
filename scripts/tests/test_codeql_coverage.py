@@ -19,14 +19,15 @@ from unittest.mock import Mock, patch
 SPEC = importlib.util.spec_from_file_location("codeql_coverage", Path(__file__).parents[1] / "codeql-coverage.py")
 COVERAGE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(COVERAGE)
-EXPECTED = {"GlimmerEngine/Protocol/EnetWire.swift", "Glimmer/GlimmerApp.swift", "LoginHelper/main.swift", "helper/main.swift", "iOS/Glimmer/GlimmerApp.swift"}
+EXPECTED = {"GlimmerEngine/Protocol/EnetWire.swift", "Glimmer/GlimmerApp.swift", "LoginHelper/main.swift",
+              "helper/main.swift", "iOS/Glimmer/GlimmerApp.swift", "tvOS/Glimmer/GlimmerApp.swift"}
 
 
 class CodeQLCoverageTests(FixtureTestCase):
     def test_complete_extraction_allows_dependencies_and_duplicate_paths(self):
         output = "\n".join(f'"{path}"' for path in sorted(EXPECTED))
         self.assertEqual(COVERAGE.validate_coverage(EXPECTED, output + '\n"build/dependency.swift"\n'
-                                                  '"helper/main.swift"\n'), 5)
+                                                  '"helper/main.swift"\n'), 6)
 
     def test_empty_or_helper_only_extraction_fails(self):
         for output in ("", '"helper/main.swift"\n'):
@@ -49,7 +50,7 @@ class CodeQLCoverageTests(FixtureTestCase):
             COVERAGE.validate_coverage(EXPECTED | {"Glimmer/Stream/Pairing.swift"}, output)
 
     def test_missing_expected_target_and_malformed_output_fail(self):
-        with self.assertRaisesRegex(ValueError, "both helpers"):
+        with self.assertRaisesRegex(ValueError, "every app"):
             COVERAGE.validate_coverage({"Glimmer/GlimmerApp.swift"}, "Glimmer/GlimmerApp.swift")
         with self.assertRaisesRegex(ValueError, "invalid"):
             COVERAGE.validate_coverage(EXPECTED, "Glimmer/GlimmerApp.swift,extra")
@@ -75,7 +76,7 @@ class CodeQLCoverageTests(FixtureTestCase):
 
             with patch.object(COVERAGE, "tracked_sources", return_value=EXPECTED), \
                     patch.object(COVERAGE, "codeql_command", side_effect=command):
-                self.assertEqual(COVERAGE.check(root, database, root), 5)
+                self.assertEqual(COVERAGE.check(root, database, root), 6)
             self.assertIn("file.isSuccessfullyExtracted()", COVERAGE.QUERY)
             self.assertEqual([command[1:3] for command in commands],
                              [["pack", "install"], ["query", "run"], ["bqrs", "decode"]])
@@ -94,17 +95,19 @@ class CodeQLCoverageTests(FixtureTestCase):
             env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
             subprocess.run(["git", "init", "-q"], cwd=repo, check=True, env=env)
             for name in ("GlimmerEngine/A.swift", "Glimmer/A.swift", "Glimmer/note.md", "helper/main.swift", "Other/B.swift",
-                         "Glimmer/with space.swift", "iOS/Glimmer/A.swift", "iOS/GlimmerTests/OnlyTests.swift"):
+                         "Glimmer/with space.swift", "iOS/Glimmer/A.swift", "iOS/GlimmerTests/OnlyTests.swift",
+                         "tvOS/Glimmer/A.swift", "tvOS/GlimmerTests/OnlyTests.swift"):
                 (repo / name).parent.mkdir(parents=True, exist_ok=True)
                 (repo / name).write_text("x")
             (repo / "Glimmer/untracked.swift").write_text("x")
             subprocess.run(["git", "add", "GlimmerEngine/A.swift", "Glimmer/A.swift", "Glimmer/note.md", "helper/main.swift",
                             "Other/B.swift", "Glimmer/with space.swift", "iOS/Glimmer/A.swift",
-                            "iOS/GlimmerTests/OnlyTests.swift"], cwd=repo, check=True, env=env)
+                            "iOS/GlimmerTests/OnlyTests.swift", "tvOS/Glimmer/A.swift",
+                            "tvOS/GlimmerTests/OnlyTests.swift"], cwd=repo, check=True, env=env)
             with patch.dict(os.environ, env, clear=True):
                 self.assertEqual(COVERAGE.tracked_sources(repo),
                                  {"GlimmerEngine/A.swift", "Glimmer/A.swift", "helper/main.swift",
-                                  "Glimmer/with space.swift", "iOS/Glimmer/A.swift"})
+                                  "Glimmer/with space.swift", "iOS/Glimmer/A.swift", "tvOS/Glimmer/A.swift"})
 
     def test_check_requires_a_finalized_database_and_an_initialized_distribution(self):
         with tempfile.TemporaryDirectory() as directory:

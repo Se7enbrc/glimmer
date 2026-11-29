@@ -18,9 +18,22 @@ import subprocess
 import zipfile
 
 REPOSITORY = 'Se7enbrc/glimmer'
-BUNDLE = 'io.ugfugl.Glimmer.iOS'
 ARCHIVE = 'Glimmer.xcarchive'
-APP = 'Products/Applications/Glimmer.app'
+PLATFORMS = {
+    'ios': {'prefix': 'ios', 'bundle': 'io.ugfugl.Glimmer.iOS', 'sdk': 'iPhoneOS', 'app': 'Glimmer',
+            'project': 'iOS/Glimmer.xcodeproj', 'scheme': 'Glimmer-iOS', 'destination': 'generic/platform=iOS'},
+    'tvos': {'prefix': 'tvos', 'bundle': 'io.ugfugl.Glimmer.iOS', 'sdk': 'AppleTVOS', 'app': 'Glimmer-tvOS',
+             'project': 'tvOS/Glimmer.xcodeproj', 'scheme': 'Glimmer-tvOS', 'destination': 'generic/platform=tvOS'},
+}
+PLATFORM = PLATFORMS.get(os.environ.get('TESTFLIGHT_PLATFORM', 'ios'))
+if PLATFORM is None:
+    raise ValueError('TESTFLIGHT_PLATFORM must be ios or tvos')
+PREFIX = PLATFORM['prefix']
+BUNDLE = PLATFORM['bundle']
+APP_NAME = PLATFORM['app']
+BUILD_WORKFLOW = f'{PREFIX}-testflight-build.yml'
+MAIN_WORKFLOW = f'{PREFIX}-testflight.yml'
+APP = f'Products/Applications/{APP_NAME}.app'
 MAX_BYTES = 4 * 1024**3
 MAX_FILES = 20000
 MAX_REPORTED = 20
@@ -65,7 +78,7 @@ def require_builder(env=None):
     env = os.environ if env is None else env
     ref = env.get('GITHUB_REF', '')
     default = env.get('DEFAULT_BRANCH', '')
-    workflow = f'{REPOSITORY}/.github/workflows/ios-testflight-build.yml@{ref}'
+    workflow = f'{REPOSITORY}/.github/workflows/{BUILD_WORKFLOW}@{ref}'
     if (env.get('GITHUB_REPOSITORY') != REPOSITORY or env.get('GITHUB_EVENT_NAME') != 'workflow_dispatch'
             or not default or ref != 'refs/heads/release-candidate' or ref in ('refs/heads/main', f'refs/heads/{default}')
             or env.get('GITHUB_WORKFLOW_REF') != workflow or env.get('GITHUB_SHA') != env.get('EXPECTED_SHA')):
@@ -74,7 +87,7 @@ def require_builder(env=None):
 
 def require_dispatch(env=None):
     env = os.environ if env is None else env
-    expected = f'{REPOSITORY}/.github/workflows/ios-testflight.yml@refs/heads/main'
+    expected = f'{REPOSITORY}/.github/workflows/{MAIN_WORKFLOW}@refs/heads/main'
     if (env.get('GITHUB_REPOSITORY') != REPOSITORY or env.get('GITHUB_EVENT_NAME') != 'workflow_dispatch'
             or env.get('GITHUB_REF') != 'refs/heads/main' or env.get('GITHUB_WORKFLOW_REF') != expected
             or env.get('GITHUB_SHA') != env.get('TRUSTED_TOOLING_SHA')):
@@ -121,12 +134,12 @@ def validate_app(app, expected):
     info = read_plist(app / 'Info.plist')
     if info.get('GlimmerBuildFlavour') != expected['IOS_FLAVOUR']:
         raise ValueError('archive compiled flavour mismatch')
-    if (info.get('CFBundleIdentifier') != BUNDLE or info.get('CFBundleExecutable') != 'Glimmer'
+    if (info.get('CFBundleIdentifier') != BUNDLE or info.get('CFBundleExecutable') != APP_NAME
             or info.get('CFBundleShortVersionString') != expected['IOS_VERSION']
             or info.get('CFBundleVersion') != expected['IOS_BUILD_NUMBER']
-            or info.get('CFBundleSupportedPlatforms') != ['iPhoneOS']):
+            or info.get('CFBundleSupportedPlatforms') != [PLATFORM['sdk']]):
         raise ValueError('archive app identity, version or device platform mismatch')
-    if not (app / 'Glimmer').is_file():
+    if not (app / APP_NAME).is_file():
         raise ValueError('archive app executable missing')
     if any(app.rglob('*.appex')) or (app / 'Watch').exists() or (app / 'PlugIns').exists():
         raise ValueError('nested applications/extensions need an explicit signing design')
@@ -157,22 +170,22 @@ def validate_archive(root, expected, check_symbols=True):
     if {p.name for p in root.iterdir()} - {'Info.plist', 'Products', 'dSYMs', 'BCSymbolMaps'}:
         raise ValueError('unexpected archive root content')
     applications = root / 'Products/Applications'
-    if {p.name for p in applications.iterdir()} != {'Glimmer.app'}:
+    if {p.name for p in applications.iterdir()} != {f'{APP_NAME}.app'}:
         raise ValueError('archive must contain exactly the Glimmer app')
     info = read_plist(root / 'Info.plist')
     properties = info.get('ApplicationProperties', {})
-    if (properties.get('ApplicationPath') != 'Applications/Glimmer.app'
+    if (properties.get('ApplicationPath') != f'Applications/{APP_NAME}.app'
             or properties.get('CFBundleIdentifier') != BUNDLE
             or properties.get('CFBundleShortVersionString') != expected['IOS_VERSION']
             or properties.get('CFBundleVersion') != expected['IOS_BUILD_NUMBER']):
         raise ValueError('xcarchive application metadata mismatch')
     validate_app(root / APP, expected)
-    symbols = root / 'dSYMs/Glimmer.app.dSYM/Contents/Resources/DWARF/Glimmer'
+    symbols = root / f'dSYMs/{APP_NAME}.app.dSYM/Contents/Resources/DWARF/{APP_NAME}'
     if not symbols.is_file():
         raise ValueError('matching app dSYM is required')
     if check_symbols:
         importlib.import_module('check-ios-diagnostics').inspect_app(root / APP, expected['IOS_FLAVOUR'])
-    if check_symbols and uuids(root / APP / 'Glimmer') != uuids(symbols):
+    if check_symbols and uuids(root / APP / APP_NAME) != uuids(symbols):
         raise ValueError('app and dSYM UUID mismatch')
     return files
 
@@ -185,7 +198,7 @@ def seal(archive, output, expected):
             bundle.write(path, f'{ARCHIVE}/{path.relative_to(archive).as_posix()}')
     manifest = {'schema': 1, 'identity': expected, 'archive_sha256': digest(output / 'archive.zip'),
                 'files': {p.relative_to(archive).as_posix(): digest(p) for p in files},
-                'app_uuids': uuids(archive / APP / 'Glimmer')}
+                'app_uuids': uuids(archive / APP / APP_NAME)}
     (output / 'manifest.json').write_text(json.dumps(manifest, sort_keys=True) + '\n')
     return digest(output / 'manifest.json')
 
@@ -279,6 +292,6 @@ def import_archive(payload, destination, expected, manifest_hash):
     unpack(payload / 'archive.zip', destination, ARCHIVE)
     archive = destination / ARCHIVE
     contents = {p.relative_to(archive).as_posix(): digest(p) for p in validate_archive(archive, expected)}
-    if contents != manifest.get('files') or uuids(archive / APP / 'Glimmer') != [tuple(v) for v in manifest['app_uuids']]:
+    if contents != manifest.get('files') or uuids(archive / APP / APP_NAME) != [tuple(v) for v in manifest['app_uuids']]:
         raise ValueError('archive file inventory or symbol identity mismatch')
     return archive

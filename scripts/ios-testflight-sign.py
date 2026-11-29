@@ -25,7 +25,7 @@ def run(arguments, **kwargs):
 
 
 def private_root():
-    return Path(os.environ['RUNNER_TEMP']) / 'ios-testflight-private'
+    return Path(os.environ['RUNNER_TEMP']) / f'{artifact.PREFIX}-testflight-private'
 
 
 def secret_file(name, destination):
@@ -211,23 +211,24 @@ def export(archive, output, expected):
         run(['xcodebuild', '-exportArchive', '-archivePath', str(archive),
              '-exportPath', str(output), '-exportOptionsPlist', str(options_path)])
         ipas = list(output.glob('*.ipa'))
-        if len(ipas) != 1 or ipas[0].name != 'Glimmer.ipa':
-            raise ValueError('export must produce exactly Glimmer.ipa')
+        if len(ipas) != 1 or ipas[0].name != f'{artifact.APP_NAME}.ipa':
+            raise ValueError('export must produce exactly the Glimmer ipa')
         inspected = private_root() / 'inspected'
         artifact.unpack(ipas[0], inspected, ('Payload', 'SwiftSupport', 'Symbols'))
-        if {p.name for p in (inspected / 'Payload').iterdir()} != {'Glimmer.app'}:
+        payload_app = inspected / 'Payload' / f'{artifact.APP_NAME}.app'
+        if {p.name for p in (inspected / 'Payload').iterdir()} != {f'{artifact.APP_NAME}.app'}:
             raise ValueError('export contains an unexpected application')
-        verify_signed_app(inspected / 'Payload/Glimmer.app', expected, team)
+        verify_signed_app(payload_app, expected, team)
         importlib.import_module('check-ios-diagnostics').inspect_app(
-            inspected / 'Payload/Glimmer.app', expected['IOS_FLAVOUR'])
+            payload_app, expected['IOS_FLAVOUR'])
         receipt = {'schema': 2, 'identity': expected, 'external_testing_eligible': True, 'team': team,
                    'app_store_source_eligible': artifact.app_store_source_eligible(expected['IOS_FLAVOUR']),
                    'trusted_tooling_sha': os.environ['TRUSTED_TOOLING_SHA'],
                    'signing_run_id': os.environ['GITHUB_RUN_ID'],
                    'signing_run_attempt': os.environ['GITHUB_RUN_ATTEMPT'],
                    'ipa_sha256': artifact.digest(ipas[0]), 'export_options': options,
-                   'app_uuids': artifact.uuids(inspected / 'Payload/Glimmer.app/Glimmer')}
-        if receipt['app_uuids'] != artifact.uuids(archive / artifact.APP / 'Glimmer'):
+                   'app_uuids': artifact.uuids(payload_app / artifact.APP_NAME)}
+        if receipt['app_uuids'] != artifact.uuids(archive / artifact.APP / artifact.APP_NAME):
             raise ValueError('export changed app binary identity')
         verify_exported_symbols(inspected, receipt['app_uuids'])
         (output / 'receipt.json').write_text(json.dumps(receipt, sort_keys=True) + '\n')
@@ -238,7 +239,7 @@ def export(archive, output, expected):
 def upload(output, expected):
     artifact.require_dispatch()
     receipt = json.loads((output / 'receipt.json').read_text())
-    ipa = output / 'Glimmer.ipa'
+    ipa = output / f'{artifact.APP_NAME}.ipa'
     if (receipt.get('schema') != 2 or 'internal_only' in receipt
             or receipt.get('app_store_source_eligible') != artifact.app_store_source_eligible(expected['IOS_FLAVOUR'])
             or receipt.get('identity') != expected or receipt.get('external_testing_eligible') is not True

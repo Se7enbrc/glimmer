@@ -17,6 +17,8 @@ SWIFTC          ?= xcrun swiftc
 TEST_SUITE      ?=
 # Simulator for make differential; empty asks scripts/ci-ios-simulator.sh.
 IOS_DESTINATION ?=
+# Simulator for make tvos-test; empty asks scripts/ci-tvos-simulator.sh.
+TVOS_DESTINATION ?=
 # COVERAGE=1 measures the test and release-tool runs into build/coverage, with no threshold.
 COVERAGE        ?=
 COVERAGE_PY     ?= coverage
@@ -63,12 +65,16 @@ help:
 	@printf '%s\n' '  app                  Compile the unsigned Mac app'
 	@printf '%s\n' '  ios-app              Compile the unsigned Simulator app'
 	@printf '%s\n' '  ios-device           Compile the unsigned iPhone Release app'
+	@printf '%s\n' '  tvos-app             Compile the unsigned Apple TV Simulator app'
+	@printf '%s\n' '  tvos-device          Compile the unsigned Apple TV Release app'
 	@printf '%s\n' '  clean                Remove Mac build products'
 	@printf '%s\n' 'Test'
 	@printf '%s\n' '  test                 Run Mac tests; TEST_SUITE selects one suite'
 	@printf '%s\n' '  test-asan            Run protocol fuzz tests under AddressSanitizer'
 	@printf '%s\n' '  differential         Replay clean-room regions against the last release'
 	@printf '%s\n' '  ios-test             Run iPhone Simulator tests'
+	@printf '%s\n' '  tvos-test            Run Apple TV Simulator tests'
+	@printf '%s\n' '  tvos-build-tests     Build reusable Apple TV Simulator test products'
 	@printf '%s\n' '  ios-touch-journeys    Run iPhone/iPad touch and controller journeys in light and dark'
 	@printf '%s\n' '  mac-controller-journeys Run Mac controller journeys in light and dark'
 	@printf '%s\n' '  test-scripts         Run release and tooling fixtures'

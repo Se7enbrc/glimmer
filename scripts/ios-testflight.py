@@ -30,14 +30,14 @@ def toolchain():
     return result.stdout.strip()
 
 
-BUILD_WORKFLOW = '.github/workflows/ios-testflight-build.yml'
+BUILD_WORKFLOW = f".github/workflows/{artifact.BUILD_WORKFLOW}"
 
 
 def gate(expected, builder=False):
     artifact.require_builder() if builder else artifact.require_dispatch()
     checks = importlib.import_module('release-checks').check(
         expected['EXPECTED_SHA'], candidate=True, delivery=not builder)
-    output = Path(os.environ['RUNNER_TEMP']) / 'ios-testflight-checks.json'
+    output = Path(os.environ['RUNNER_TEMP']) / f'{artifact.PREFIX}-testflight-checks.json'
     output.write_text(json.dumps(checks, sort_keys=True) + '\n')
     return checks
 
@@ -54,9 +54,9 @@ def archive(source, destination, expected):
     artifact.validate_flavour(expected['IOS_FLAVOUR'])
     conditions = 'GLIMMER_DIAGNOSTICS' if expected['IOS_FLAVOUR'] == 'beta' else ''
     compiler = toolchain()
-    derived = destination.parent / 'ios-testflight-derived'
-    command = ['xcodebuild', '-project', str(source / 'iOS/Glimmer.xcodeproj'), '-scheme', 'Glimmer-iOS',
-               '-configuration', 'Release', '-destination', 'generic/platform=iOS',
+    derived = destination.parent / f'{artifact.PREFIX}-testflight-derived'
+    command = ['xcodebuild', '-project', str(source / artifact.PLATFORM['project']), '-scheme', artifact.PLATFORM['scheme'],
+               '-configuration', 'Release', '-destination', artifact.PLATFORM['destination'],
                '-derivedDataPath', str(derived), '-archivePath', str(destination),
                'CODE_SIGNING_ALLOWED=NO', 'DEBUG_INFORMATION_FORMAT=dwarf-with-dsym',
                'COMPILATION_CACHE_ENABLE_CACHING=YES', '-showBuildTimingSummary',
@@ -64,15 +64,15 @@ def archive(source, destination, expected):
                f"GLIMMER_BUILD_FLAVOUR={expected['IOS_FLAVOUR']}", 'SWIFT_TREAT_WARNINGS_AS_ERRORS=YES',
                'GCC_TREAT_WARNINGS_AS_ERRORS=YES', f"MARKETING_VERSION={expected['IOS_VERSION']}",
                f"CURRENT_PROJECT_VERSION={expected['IOS_BUILD_NUMBER']}", 'archive']
-    log = destination.parent / 'ios-testflight-archive.log'
+    log = destination.parent / f'{artifact.PREFIX}-testflight-archive.log'
     with log.open('wb') as stream:
         subprocess.run(command, cwd=source, stdout=stream, stderr=subprocess.STDOUT, check=True, timeout=1800)
     artifact.validate_archive(destination, expected)
-    (destination.parent / 'ios-testflight-toolchain.txt').write_text(compiler + '\n')
+    (destination.parent / f'{artifact.PREFIX}-testflight-toolchain.txt').write_text(compiler + '\n')
 
 
 def check_metadata(data, expected, artifact_id):
-    name = f"ios-unsigned-{expected['GITHUB_RUN_ID']}-{expected['GITHUB_RUN_ATTEMPT']}"
+    name = f"{artifact.PREFIX}-unsigned-{expected['GITHUB_RUN_ID']}-{expected['GITHUB_RUN_ATTEMPT']}"
     run = data.get('workflow_run', {})
     if (str(data.get('id')) != artifact_id or data.get('name') != name or data.get('expired') is not False
             or str(run.get('id')) != expected['GITHUB_RUN_ID']
@@ -96,14 +96,14 @@ def check_build_run(data, expected, workflow_id, default_branch):
 def resolve(expected):
     artifact.require_dispatch()
     checks = importlib.import_module('release-checks')
-    workflow = checks.object_api('actions/workflows/ios-testflight-build.yml')
+    workflow = checks.object_api(f'actions/workflows/{artifact.BUILD_WORKFLOW}')
     if workflow.get('path') != BUILD_WORKFLOW or workflow.get('state') != 'active':
         raise ValueError('expected archive workflow is not active')
     run = checks.object_api(f"actions/runs/{expected['GITHUB_RUN_ID']}")
     check_build_run(run, expected, workflow['id'], os.environ.get('DEFAULT_BRANCH', ''))
     expected = {**expected, 'GITHUB_RUN_ATTEMPT': str(run['run_attempt'])}
     pages = checks.api(f"actions/runs/{expected['GITHUB_RUN_ID']}/artifacts?per_page=100")
-    name = f"ios-unsigned-{expected['GITHUB_RUN_ID']}-{expected['GITHUB_RUN_ATTEMPT']}"
+    name = f"{artifact.PREFIX}-unsigned-{expected['GITHUB_RUN_ID']}-{expected['GITHUB_RUN_ATTEMPT']}"
     matches = [item for page in pages for item in page.get('artifacts', []) if item.get('name') == name]
     if len(matches) != 1:
         raise ValueError('exactly one archive artifact is required for the producing attempt')
