@@ -16,7 +16,9 @@ class AppleVerificationTests(FixtureTestCase):
     def test_gate_tracks_all_jobs_and_rejects_missing_or_extra_results(self):
         workflow = (SCRIPT.parents[1] / ".github/workflows/verify.yml").read_text()
         gate = workflow.split("  gate:\n", 1)[1]
-        jobs = set(re.search(r"    needs:\s+\[(.*?)\]", gate)[1].split(", "))
+        # Prettier wraps long needs lists, so the flow sequence may span lines.
+        needs = re.search(r"    needs:\s+\[(.*?)\]", gate, re.DOTALL)[1]
+        jobs = {job.strip() for job in needs.split(",") if job.strip()}
         self.assertEqual(jobs, {"changes", *CHANGED.JOB_TASKS})
         self.assertIn("NEEDS: ${{ toJSON(needs) }}", gate)
         for plan in (["checks"], ["checks", "verify", "ios-core"], sorted(CHANGED.JOB_TASKS)):
