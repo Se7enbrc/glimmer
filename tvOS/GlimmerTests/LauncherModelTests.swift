@@ -68,12 +68,12 @@ private func denPC() -> SavedPC {
 }
 
 @MainActor
-@Test("Selecting a saved PC prepares it, lists apps and keeps it selected")
+@Test("A single saved PC is prepared on launch, lists apps and keeps it selected")
 func selectSavedPC() async throws {
     let fixture = LauncherFixture(initial: [denPC()])
     let model = fixture.model
+    // availabilityChanged auto-selects the only saved PC; a second select would re-prepare it.
     model.availabilityChanged(active: true)
-    model.select(try #require(model.savedPCs.first))
     try await waitUntil { model.selected != nil }
     #expect(model.selectedName == "Den PC")
     #expect(model.apps.map(\.name) == ["Cupertino Racing"])

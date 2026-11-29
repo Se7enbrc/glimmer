@@ -53,6 +53,8 @@ func stoppedCaptureStaysReleased() {
     let capture = TVOSControllerCapture(calls: recorder.calls, readControllers: { [] })
     capture.start()
     capture.stop()
+    // stop() releases focus on purpose; only later calls must be ignored.
+    recorder.focusCalls.removeAll()
     capture.setFocused(true)
     capture.refresh()
     #expect(recorder.focusCalls.isEmpty)

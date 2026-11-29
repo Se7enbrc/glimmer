@@ -644,7 +644,17 @@ jobs:
     name:
       ${{ inputs.mode == 'acceptance' && 'Acceptance bookkeeping' || 'macOS' }}
     needs:
-      [changes, checks, verify, mac-core, apple-builds, ios-core, tvos-core, sequoia, fuzz]
+      [
+        changes,
+        checks,
+        verify,
+        mac-core,
+        apple-builds,
+        ios-core,
+        tvos-core,
+        sequoia,
+        fuzz,
+      ]
     if:
       always() && github.event.action != 'closed' && inputs.mode != 'acceptance'
     runs-on: ubuntu-latest
