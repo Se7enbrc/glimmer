@@ -175,6 +175,7 @@ jobs:
           build-mode: ${{ matrix.build-mode }}
           db-location: ${{ runner.temp }}/codeql-databases
           queries: security-extended
+          ram: ${{ runner.environment == 'self-hosted' && '6144' || '' }}
           dependency-caching: false
           trap-caching: false
 
