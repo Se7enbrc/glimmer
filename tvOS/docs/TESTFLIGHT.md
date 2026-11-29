@@ -21,10 +21,11 @@ certificates, passwords or provisioning profiles into an issue or chat.
 3. Authorize App Store Connect API access for uploading this app. An existing
    approved API key may be reused if its permissions cover the tvOS app. Confirm
    agreements and access are current.
-4. Configure the protected GitHub `tvos-testflight` environment with a
-   maintainer reviewer and deployments restricted to `main`. Keep its signing
-   and upload values in environment secrets, using the existing approved
-   secret-management process. Never expose them as repository variables.
+4. Reuse the protected GitHub `ios-testflight` environment, with its maintainer
+   reviewer and deployments restricted to `main`. It already carries the shared
+   signing and upload values; add only the tvOS provisioning profile secret
+   there, using the existing approved secret-management process. Never expose
+   them as repository variables.
 5. Create an **Internal** TestFlight group with **Enable automatic
    distribution** selected. Review the app's encryption declaration before the
    first upload. It must match the shipped pairing and transport implementation,
@@ -32,19 +33,15 @@ certificates, passwords or provisioning profiles into an issue or chat.
 
 ### Protected environment values
 
-Sync only these tvOS credentials into `tvos-testflight`. The upload API key pair
-may be the same approved key as iOS when its permissions cover both apps. Keep
-values out of command output and build artifacts.
+The `ios-testflight` environment already carries the shared team, distribution
+certificate and upload API key values used by
+[the iOS path](../../iOS/docs/TESTFLIGHT.md). Add only this one secret to it:
 
-| Secret                           | Contents                                                     |
-| -------------------------------- | ------------------------------------------------------------ |
-| `TVOS_TEAM_ID`                   | Approved Apple development team identifier                   |
-| `TVOS_DISTRIBUTION_P12_BASE64`   | Base64 Apple Distribution certificate and private key export |
-| `TVOS_DISTRIBUTION_P12_PASSWORD` | Password protecting that export                              |
-| `TVOS_APP_STORE_PROFILE_BASE64`  | Base64 tvOS App Store distribution provisioning profile      |
-| `ASC_KEY_BASE64`                 | Base64 App Store Connect API private key (`.p8`)             |
-| `ASC_KEY_ID`                     | Identifier of that API key                                   |
-| `ASC_ISSUER_ID`                  | Issuer identifier for the API key                            |
+| Secret                          | Contents                                                |
+| ------------------------------- | ------------------------------------------------------- |
+| `TVOS_APP_STORE_PROFILE_BASE64` | Base64 tvOS App Store distribution provisioning profile |
+
+Keep values out of command output and build artifacts.
 
 Environment approval must remain enabled for every upload. Provisioning and
 credential creation are maintainer actions; the workflow never registers a
