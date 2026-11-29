@@ -10,15 +10,14 @@ The tooling is shared: the tvOS workflows drive the same
 Complete these steps once with the maintainer. Never paste private keys,
 certificates, passwords or provisioning profiles into an issue or chat.
 
-1. Create a tvOS app record in App Store Connect for `io.ugfugl.Glimmer.tvos`.
-   Use that exact identifier; it is distinct from `io.ugfugl.Glimmer.iOS` and
-   needs its own app record. App Store display name: **Glimmer: Game
-   Streaming**. Suggested primary language: **English (U.S.)**; suggested SKU:
-   **glimmer-tvos**.
+1. Add **tvOS** as a platform on the existing App Store Connect app record for
+   `io.ugfugl.Glimmer.iOS` (**+ Add Platform → tvOS**). The iOS, iPadOS, and
+   tvOS targets share that bundle identifier as a universal app.
 2. Prepare an Apple Distribution certificate (the same distribution certificate
    as iOS may be reused) and a tvOS App Store distribution provisioning profile
-   for `io.ugfugl.Glimmer.tvos`. iOS profiles do not cover tvOS app identifiers.
-   Development and Mac Developer ID credentials do not serve this purpose.
+   for `io.ugfugl.Glimmer.iOS`. iOS profiles do not cover tvOS builds even on
+   the same App ID. Development and Mac Developer ID credentials do not serve
+   this purpose.
 3. Authorize App Store Connect API access for uploading this app. An existing
    approved API key may be reused if its permissions cover the tvOS app. Confirm
    agreements and access are current.
@@ -104,7 +103,7 @@ The candidate-branch workflow builds a Release archive for
 matching dSYMs and the `GlimmerBuildFlavour` identity. The main workflow never
 checks out candidate code; it validates the run, workflow, source, producing
 attempt, artifact digest, manifest, compiled flavour and bundle identity
-(`io.ugfugl.Glimmer.tvos`, platform `AppleTVOS`, executable `Glimmer-tvOS`)
+(`io.ugfugl.Glimmer.iOS`, platform `AppleTVOS`, executable `Glimmer-tvOS`)
 before signing, exporting and uploading the existing bytes. Local unsigned
 archives prove packaging and symbol matching only; the first authorized CI run
 establishes Apple Distribution signing and processing.

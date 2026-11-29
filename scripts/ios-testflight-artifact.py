@@ -22,7 +22,7 @@ ARCHIVE = 'Glimmer.xcarchive'
 PLATFORMS = {
     'ios': {'prefix': 'ios', 'bundle': 'io.ugfugl.Glimmer.iOS', 'sdk': 'iPhoneOS', 'app': 'Glimmer',
             'project': 'iOS/Glimmer.xcodeproj', 'scheme': 'Glimmer-iOS', 'destination': 'generic/platform=iOS'},
-    'tvos': {'prefix': 'tvos', 'bundle': 'io.ugfugl.Glimmer.tvos', 'sdk': 'AppleTVOS', 'app': 'Glimmer-tvOS',
+    'tvos': {'prefix': 'tvos', 'bundle': 'io.ugfugl.Glimmer.iOS', 'sdk': 'AppleTVOS', 'app': 'Glimmer-tvOS',
              'project': 'tvOS/Glimmer.xcodeproj', 'scheme': 'Glimmer-tvOS', 'destination': 'generic/platform=tvOS'},
 }
 PLATFORM = PLATFORMS.get(os.environ.get('TESTFLIGHT_PLATFORM', 'ios'))
