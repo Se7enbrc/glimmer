@@ -35,7 +35,7 @@ struct LauncherView: View {
 
     private var pcColumn: some View {
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 10) {
+            LazyVStack(alignment: .leading, spacing: 16) {
                 if !model.savedPCs.isEmpty {
                     ColumnHeader("Your PCs")
                     ForEach(model.savedPCs) { pc in
@@ -59,7 +59,10 @@ struct LauncherView: View {
             }
             .focusSection()
             .padding(.vertical, 4)
+            .padding(.horizontal, 8)
         }
+        // Focused rows lift with a shadow; keep the scroll bounds from clipping it.
+        .scrollClipDisabled()
     }
 
     @ViewBuilder
@@ -91,12 +94,14 @@ struct LauncherView: View {
                     .foregroundStyle(.secondary)
             } else {
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 10) {
+                    LazyVStack(alignment: .leading, spacing: 16) {
                         ForEach(model.apps) { app in
                             AppRow(title: app.name) { model.start(app) }
                         }
                     }
+                    .padding(.horizontal, 8)
                 }
+                .scrollClipDisabled()
             }
             if let selection = model.selection {
                 forgetControl(selection)

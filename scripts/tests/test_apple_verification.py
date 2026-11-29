@@ -37,6 +37,8 @@ class AppleVerificationTests(FixtureTestCase):
             "docs/INSTALL.md": {"portable"},
             "iOS/Glimmer/Screen.swift": {"portable", "native", "ios", "device"},
             "iOS/GlimmerTests/ScreenTests.swift": {"portable", "native", "ios"},
+            "tvOS/Glimmer/LauncherView.swift": {"portable", "native", "device", "tvos"},
+            "tvOS/GlimmerTests/LauncherModelTests.swift": {"portable", "native", "tvos"},
             "Glimmer/AWDLHelperManager.swift": {"portable", "native", "mac"},
             "Glimmer/ControllerLayouts/ControllerDiagramAnnotations.swift": {"portable", "native", "mac", "ios", "device"},
             "GlimmerTests/ControllerChordHoldConflictTests.swift": {"portable", "native", "mac", "ios"},
