@@ -92,12 +92,6 @@ version = "0.65.1"
 backend = "aqua:realm/SwiftLint"
 specifiers = ["0.65.1"]
 
-[tools."aqua:realm/SwiftLint"."platforms.linux-x64"]
-checksum = "sha256:caeed6f4a679c35539ffaf124f6c4ab4a8416917f7d8796279dc52b74026059d"
-checksum_source = "mise-versions"
-url = "https://github.com/realm/SwiftLint/releases/download/0.65.1/swiftlint_linux_amd64.zip"
-url_api = "https://api.github.com/repos/realm/SwiftLint/releases/assets/524187586"
-
 [tools."aqua:realm/SwiftLint"."platforms.macos-arm64"]
 checksum = "sha256:c1e429b0599cf1b516f369a2d9ec04eaf0e436f3c12b637df8851fa52ff694d0"
 checksum_source = "mise-versions"
@@ -184,7 +178,7 @@ specifiers = ["4.0.0-alpha.13"]
 version = "7.17.5"
 backend = "pipx:coverage"
 specifiers = ["7.17.5"]
-uv = { path = ".mise/locks/pipx-coverage/7.17.5", digest = "sha256:d6653cbab6610daeed9558992faa29092de7cf8f78f0afe5d91e072c0e9d7a0d" }
+uv = { path = ".mise/locks/pipx-coverage/7.17.5", digest = "sha256:e8af9352ce052930a34f507d7cdd76d4e4354288eff7b67ab751540255c296d4" }
 
 [[tools."pipx:yamllint"]]
 version = "1.38.0"

@@ -3,7 +3,7 @@ revision = 5
 requires-python = ">=3.11"
 
 [options]
-exclude-newer = "2026-11-27T17:00:36.598080193Z"
+exclude-newer = "2026-11-29T20:34:25.71695Z"
 
 [[package]]
 name = "coverage"
