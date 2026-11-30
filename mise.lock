@@ -181,10 +181,9 @@ backend = "npm:prettier"
 specifiers = ["4.0.0-alpha.13"]
 
 [[tools."pipx:coverage"]]
-version = "7.17.5"
+version = "7.18.0"
 backend = "pipx:coverage"
-specifiers = ["7.17.5"]
-uv = { path = ".mise/locks/pipx-coverage/7.17.5", digest = "sha256:d6653cbab6610daeed9558992faa29092de7cf8f78f0afe5d91e072c0e9d7a0d" }
+specifiers = ["7.18.0"]
 
 [[tools."pipx:yamllint"]]
 version = "1.38.0"
