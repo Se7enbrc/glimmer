@@ -1,9 +1,9 @@
-# Install Glimmer on Mac, iPhone or iPad
+# Install Glimmer on Mac, iPhone, iPad or Apple TV
 
 Choose the install path for your [device](REQUIREMENTS.md), then pair with the
 same Sunshine PC. The Mac app is generally available through Homebrew or a DMG.
-iPhone and iPad are in TestFlight beta, with App Store installation available
-when released.
+iPhone and iPad are generally available on the App Store. Apple TV is in
+TestFlight beta.
 
 ## Homebrew
 
@@ -32,12 +32,21 @@ Mac installs [update in-app](UPDATES.md) through Sparkle.
 
 ## iPhone and iPad
 
-1. [Request a TestFlight invitation](UPDATES.md#test-the-iphone-and-ipad-app).
-2. Open the invitation on your iPhone or iPad.
+1. Open the [App Store listing](https://apps.apple.com/app/id6825487569) on your
+   iPhone or iPad.
+2. Install Glimmer and open it.
+
+Requires iOS 26 or later on iPhone, or iPadOS 26 or later on iPad. Updates
+arrive through the App Store. Optional TestFlight beta builds, including the
+Apple TV app, are described in
+[updates](UPDATES.md#test-the-apple-tv-or-beta-app).
+
+## Apple TV (TestFlight beta)
+
+1. [Request a TestFlight invitation](UPDATES.md#test-the-apple-tv-or-beta-app).
+2. Open the invitation on your Apple TV.
 3. Follow the invitation to install Glimmer through TestFlight.
 
-Requires iOS 26 or later on iPhone, or iPadOS 26 or later on iPad. Use
-TestFlight for beta updates. The App Store will be an install option when
-Glimmer is released there.
+Requires tvOS 26 or later.
 
 Next: [pair your PC](GETTING_STARTED.md#3-pair-the-pc).

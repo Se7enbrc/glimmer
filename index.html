@@ -7,10 +7,10 @@
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta name="theme-color" content="#f4f3f0" media="(prefers-color-scheme: light)">
     <meta name="theme-color" content="#101113" media="(prefers-color-scheme: dark)">
-    <meta name="description" content="Your PC games, streamed to your Mac with Sunshine. Glimmer is a free, native Mac app built for Apple silicon and macOS 26 or later.">
+    <meta name="description" content="Your PC games, streamed with Sunshine. Glimmer is free and native on Mac (macOS 15.7 or later, Apple silicon), iPhone and iPad (App Store), with Apple TV in TestFlight beta.">
     <meta property="og:type" content="website">
     <meta property="og:title" content="Glimmer · The other room. Right here.">
-    <meta property="og:description" content="Your PC games. A native Mac app. Free, now and always.">
+    <meta property="og:description" content="Your PC games. A free, native app for Mac, iPhone and iPad. Apple TV in TestFlight beta.">
     <meta property="og:url" content="https://se7enbrc.github.io/glimmer/">
     <meta property="og:image" content="https://se7enbrc.github.io/glimmer/docs/assets/launcher-art-dark.png">
     <meta property="og:image:alt" content="Glimmer's Mac launcher with Desktop and Steam Big Picture ready to stream">
@@ -30,6 +30,7 @@
         <symbol id="icon-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7Z" fill="currentColor" stroke="none"/></symbol>
         <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-5-5 5 5-5 5"/></symbol>
         <symbol id="icon-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/></symbol>
+        <symbol id="icon-apple" viewBox="0 0 24 24"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" fill="currentColor" stroke="none"/></symbol>
         <symbol id="icon-wifi" viewBox="0 0 24 24"><path d="M3 8a15 15 0 0 1 18 0M6 12a10 10 0 0 1 12 0m-9 4a5 5 0 0 1 6 0m-3 4h.01"/></symbol>
         <symbol id="icon-gear" viewBox="0 0 24 24"><path d="m10 2-.6 3-2 .9-2.6-1.5-2 3.4L5 10v2l-2.2 2.2 2 3.4 2.6-1.1 2 1L10 21h4l.6-3.5 2-1 2.6 1.1 2-3.4L19 12v-2l2.2-2.2-2-3.4-2.6 1.5-2-.9L14 2Z"/><circle cx="12" cy="11.5" r="3.5"/></symbol>
         <symbol id="icon-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></symbol>
@@ -51,14 +52,19 @@
             <section class="hero" aria-labelledby="hero-title">
                 <div class="hero-copy">
                     <h1 id="hero-title">The other room.<br><span>Right here.</span></h1>
-                    <p>Your PC games, streamed to your Mac with <a href="https://github.com/LizardByte/Sunshine">Sunshine</a>.<br class="desktop-break"> A native Mac app, from the first click to the last frame.</p>
+                    <p>Your PC games, streamed to your Mac, iPhone and iPad with <a href="https://github.com/LizardByte/Sunshine">Sunshine</a>.<br class="desktop-break"> A native app, from the first click to the last frame.</p>
                 </div>
                 <div class="install">
                     <p class="free-note">Free, now and always.</p>
-                    <a class="download" href="https://github.com/Se7enbrc/glimmer/releases/latest">
-                        <svg aria-hidden="true"><use href="#icon-download"/></svg>Download for Mac
-                    </a>
-                    <p class="requirements">macOS 26 or later, Apple silicon</p>
+                    <div class="install-buttons">
+                        <a class="download" href="https://github.com/Se7enbrc/glimmer/releases/latest">
+                            <svg aria-hidden="true"><use href="#icon-download"/></svg>Download for Mac
+                        </a>
+                        <a class="app-store" href="https://apps.apple.com/app/id6825487569">
+                            <svg aria-hidden="true"><use href="#icon-apple"/></svg>Get it on the App Store
+                        </a>
+                    </div>
+                    <p class="requirements">macOS 15.7 or later on Apple silicon · iPhone and iPad on iOS/iPadOS 26 or later · <a href="https://ugfugl-io.gitbook.io/docs/introduction/updates">Apple TV in TestFlight beta</a></p>
                     <details class="homebrew">
                         <summary>Or install with Homebrew</summary>
                         <div class="brew-content">
