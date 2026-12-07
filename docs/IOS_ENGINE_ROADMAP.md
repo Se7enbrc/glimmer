@@ -1,10 +1,12 @@
 # Shared engine and iOS roadmap
 
-Maintain one streaming engine for Mac, iPhone and iPad. The engine extraction
-and native iOS app are implemented in the 2026.10.8 release branch; the mobile
-app is in TestFlight. This page tracks what remains, rather than restarting the
+Maintain one streaming engine for Mac, iPhone, iPad and Apple TV. The engine
+extraction and native iOS app are implemented in the 2026.10.8 release branch;
+iPhone and iPad are generally available on the App Store, and the Apple TV app
+is in TestFlight beta. This page tracks what remains, rather than restarting the
 original integration project. Mac requires Apple Silicon and macOS 15.7 or
-later; iPhone and iPad require iOS/iPadOS 26 or later.
+later; iPhone and iPad require iOS/iPadOS 26 or later; Apple TV requires tvOS 26
+or later.
 
 ## Implemented in 2026.10.8
 
@@ -100,11 +102,11 @@ Keep remaining work scoped to a demonstrated gap:
    ownership is practical, preserving platform-specific lifetimes.
 3. Improve release tooling for concurrent Mac/iOS delivery bookkeeping and
    authoritative Apple build-number selection without weakening source gates.
-4. Progress TestFlight access/review and a production-flavour App Store
-   candidate separately from Mac promotion. Preserve accepted Mac artifact
-   bytes.
-5. Explore tvOS or visionOS only when a real client project starts. Neither is
-   currently supported; shared code alone is not an app port.
+4. Grow the Apple TV TestFlight beta toward release, keeping iPhone/iPad App
+   Store updates and beta builds separate from Mac promotion. Preserve accepted
+   Mac artifact bytes.
+5. Explore visionOS only when a real client project starts. It is not currently
+   supported; shared code alone is not an app port.
 
 The broader [product roadmap](ROADMAP.md) covers priorities. Start changes with
 [the contribution guide](CONTRIBUTING.md), and keep release decisions in

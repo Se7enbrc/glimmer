@@ -5,11 +5,11 @@ next year, with no delivery dates or feature promises.
 
 ## 2026.10.8 baseline
 
-The release branch already contains the shared Mac/iOS engine, native
-iPhone/iPad app, controller layouts and shortcuts, touch editing, session
+The release branch already contains the shared engine, native iPhone/iPad and
+Apple TV apps, controller layouts and shortcuts, touch editing, session
 continuation and separate platform delivery workflows. These are implemented
-features, not a new extraction project. iPhone/iPad distribution remains in
-TestFlight; App Store submission is separate from Mac release promotion.
+features, not a new extraction project. iPhone and iPad are generally available
+on the App Store; the Apple TV app is in TestFlight beta.
 
 Use the [release checkpoint](release-acceptance/2026.10.8.md) for candidate
 acceptance and the [shared-engine roadmap](IOS_ENGINE_ROADMAP.md) for remaining
@@ -20,7 +20,7 @@ every small fix into another full release-validation pass.
 
 - Resolve reported playback, input and lifecycle issues with focused regression
   coverage and the affected hardware check.
-- Progress TestFlight access and production-flavour App Store readiness.
+- Grow the Apple TV TestFlight beta and its feedback loop toward release.
 - Make concurrent Mac/iOS delivery bookkeeping and Apple build-number selection
   reliable without manual guesswork or weaker release gates.
 - Measure sustained mobile energy, thermal behavior and advanced display/audio
@@ -29,7 +29,7 @@ every small fix into another full release-validation pass.
 ## Next year
 
 Expect work to stay focused on stream quality and a native experience across
-Mac, iPhone and iPad.
+Mac, iPhone, iPad and Apple TV.
 
 | Direction           | Intended result and evidence                                                                                                                                                              |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -41,7 +41,7 @@ Mac, iPhone and iPad.
 | Reproducibility     | Extend unsigned local comparisons to hosted builds and normalized published artifacts. [Release process](RELEASE.md#4-reproducible-payload).                                              |
 | Protocol assessment | Keep encryption/integrity limits current without requiring a patched Sunshine. [Security model](SECURITY.md).                                                                             |
 | Homebrew main cask  | Move beyond the project tap when eligible, keeping a transition period. [Homebrew policy](https://docs.brew.sh/Package-Acceptance-Policy).                                                |
-| Apple devices       | Improve the shared experience on Mac, iPhone and iPad. Apple TV remains exploratory and is not an available client.                                                                       |
+| Apple devices       | Improve the shared experience on Mac, iPhone, iPad and Apple TV. The Apple TV app is in TestFlight beta.                                                                                  |
 
 ## Out of scope
 

@@ -1,13 +1,15 @@
 ---
-description: Update Glimmer on Mac, iPhone or iPad, or try a beta release.
+description:
+  Update Glimmer on Mac, iPhone, iPad or Apple TV, or try a beta release.
 icon: arrows-rotate
 ---
 
 # Update Glimmer
 
-On Mac, Glimmer checks for updates through Sparkle. On iPhone and iPad, use
-[TestFlight](#test-the-iphone-and-ipad-app) for beta updates. App Store updates
-will be available when Glimmer is released there.
+On Mac, Glimmer checks for updates through Sparkle. iPhone and iPad update
+through the App Store, with optional
+[TestFlight](#test-the-apple-tv-or-beta-app) beta builds. The Apple TV app runs
+in TestFlight.
 
 1. On Mac, choose Glimmer › Check for Updates…
 
@@ -54,11 +56,13 @@ defaults write io.ugfugl.Glimmer GlimmerUpdateChannel -string stable
 Send feedback on a candidate to
 [glimmer-prerelease@ugfugl.io](mailto:glimmer-prerelease@ugfugl.io).
 
-## Test the iPhone and iPad app
+## Test the Apple TV or beta app
 
-The iPhone and iPad app is in beta on TestFlight. To join, email
+The Apple TV app is in beta on TestFlight. iPhone and iPad install from the App
+Store; to try beta builds early, or to test the Apple TV app, email
 [glimmer-prerelease@ugfugl.io](mailto:glimmer-prerelease@ugfugl.io) with the
 device you'll test on, and you'll get an invitation. You need a PC running
-Sunshine, plus iOS 26 or later on iPhone or iPadOS 26 or later on iPad.
+Sunshine, plus iOS 26 or later on iPhone, iPadOS 26 or later on iPad, or tvOS 26
+or later on Apple TV.
 
 Next: [read the release notes](https://github.com/Se7enbrc/glimmer/releases).

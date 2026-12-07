@@ -25,7 +25,7 @@ button, summary, a { -webkit-tap-highlight-color: transparent; }
 button { font: inherit; cursor: pointer; }
 button:disabled { cursor: default; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 5px; }
-button:focus-visible, .download:focus-visible { outline-color: var(--ink); box-shadow: 0 0 0 7px var(--accent); }
+button:focus-visible, .download:focus-visible, .app-store:focus-visible { outline-color: var(--ink); box-shadow: 0 0 0 7px var(--accent); }
 ::selection { background: var(--accent); color: #fff; }
 h1, h2, p, figure { margin: 0; }
 svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
@@ -50,9 +50,12 @@ h1 span { color: var(--secondary); }
 .hero-copy a { text-decoration-color: var(--rule); }
 .install { position: relative; text-align: center; padding-top: 12px; }
 .free-note { font-size: 13px; font-weight: 550; margin-bottom: 14px; }
-.download { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 54px; padding: 13px 22px; color: #fff; background: linear-gradient(135deg, var(--button-top), var(--button-bottom)); border: 1px solid #ffffff40; border-radius: 15px; font-size: 17px; font-weight: 650; text-decoration: none; box-shadow: 0 6px 16px #0000001f; }
-.download:hover, .app-tile:hover:not(:disabled) { filter: brightness(1.09); }
-.download svg { width: 19px; height: 19px; }
+.install-buttons { display: flex; flex-direction: column; gap: 10px; }
+.download, .app-store { display: flex; align-items: center; justify-content: center; gap: 12px; min-height: 54px; padding: 13px 22px; border: 1px solid #ffffff40; border-radius: 15px; font-size: 17px; font-weight: 650; text-decoration: none; }
+.download { color: #fff; background: linear-gradient(135deg, var(--button-top), var(--button-bottom)); box-shadow: 0 6px 16px #0000001f; }
+.app-store { color: var(--ink); background: var(--panel); border-color: var(--rule); }
+.download:hover, .app-store:hover, .app-tile:hover:not(:disabled) { filter: brightness(1.09); }
+.download svg, .app-store svg { width: 19px; height: 19px; }
 .requirements { margin-top: 12px; color: var(--secondary); font-size: 12px; line-height: 1.5; }
 .homebrew { margin-top: 7px; font-size: 12px; }
 .homebrew summary { cursor: pointer; width: fit-content; margin: auto; padding: 9px; color: var(--secondary); }
@@ -145,8 +148,8 @@ h1 span { color: var(--secondary); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    .download:active, .app-tile:active:not(:disabled) { transform: scale(0.985); }
-    .download, .app-tile { transition: transform 150ms ease, filter 150ms ease; }
+    .download:active, .app-store:active, .app-tile:active:not(:disabled) { transform: scale(0.985); }
+    .download, .app-store, .app-tile { transition: transform 150ms ease, filter 150ms ease; }
 }
 
 @media (min-width: 901px) {
@@ -156,7 +159,7 @@ h1 span { color: var(--secondary); }
     .hero-copy > p { margin-top: 10px; font-size: 14px; }
     .install { padding-top: 0; }
     .free-note { margin-bottom: 8px; }
-    .download { min-height: 50px; padding-block: 11px; }
+    .download, .app-store { min-height: 50px; padding-block: 11px; }
     .requirements { margin-top: 8px; }
     .homebrew { margin-top: 2px; }
     .homebrew summary { padding-block: 6px; }
@@ -196,7 +199,7 @@ h1 span { color: var(--secondary); }
     .hero-copy > p { font-size: 15px; max-width: 42ch; }
     .install { text-align: left; max-width: 335px; padding-top: 0; }
     .free-note { margin-bottom: 10px; }
-    .download { width: 100%; }
+    .download, .app-store { width: 100%; }
     .requirements { text-align: center; }
     .homebrew summary { margin-inline: auto; }
     .brew-content { left: 0; right: auto; max-width: calc(100vw - 40px); }
