@@ -38,7 +38,7 @@ normalize() {
     find "$1" \( -name _CodeSignature -o -name CodeResources -o -name embedded.provisionprofile \) \
         -prune -exec rm -rf {} +
     find "$1" -type f -print0 | while IFS= read -r -d '' binary; do
-        if file -b "$binary" | grep -q '^Mach-O'; then
+        if grep -q '^Mach-O' <<< "$(file -b "$binary")"; then
             codesign --remove-signature "$binary"
             xcrun strip -D -S "$binary"
         fi
