@@ -65,7 +65,7 @@ class AppleVerificationTests(FixtureTestCase):
         for workflow in (verify, codeql):
             self.assertIn("apple_runner: ${{ steps.runner.outputs.label }}", workflow)
             self.assertIn("python3 scripts/verify-changed.py --apple-runner", workflow)
-        for name in ("verify", "apple-builds", "ios-core", "mac-core", "sequoia"):
+        for name in ("verify", "apple-builds", "ios-core", "tvos-core", "mac-core", "sequoia"):
             job = re.split(r"\n  [a-z][a-z-]*:\n", verify.split(f"  {name}:\n")[1])[0]
             if name in {"mac-core", "sequoia"}:
                 self.assertIn("runs-on: " + {"mac-core":"macos-26", "sequoia":"macos-15"}[name], job)
