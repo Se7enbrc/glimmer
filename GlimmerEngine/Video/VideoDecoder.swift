@@ -218,11 +218,10 @@ public final class VideoDecoder {
         set { inputFormatBox.withLock { $0 = newValue } }
     }
 
-    // The +1 self-retain handed to the VT output-callback refcon when the
-    // session is created (see `ensureDecompressionSession`). Balanced by
-    // `releaseOutputCallbackRefcon()` exactly once per session, at every
-    // invalidation site. The retain is what guarantees the decode callback
-    // can never dereference a deallocating VideoDecoder.
+    // The +1 self-retain handed to the VT output-callback refcon at session
+    // creation; `releaseOutputCallbackRefcon()` balances it exactly once.
+    // The lock keeps the teardown take-and-clear atomic across paths.
+    let outputRefconLock = NSLock()
     nonisolated(unsafe) var outputCallbackRefcon: Unmanaged<VideoDecoder>?
 
     // The HDR-tagged format description the VT output thread builds from a decoded frame and reuses

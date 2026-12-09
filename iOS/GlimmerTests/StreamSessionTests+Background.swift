@@ -99,6 +99,33 @@ extension StreamSessionTests {
         #expect(fixture.completedStops == 1 && ended == 1)
     }
 
+    /// A lease begun while the scene was still inactive keeps its grace through a recovery;
+    /// dropping it would end the stream on the background edge instead of on its deadline.
+    @Test func backgroundDuringRecoveryKeepsAGraceAlreadyRunning() async {
+        let fixture = PlaybackFixture()
+        let gate = StreamTestGate()
+        var now: TimeInterval = 0
+        fixture.backgroundCalls = .init(begin: { _ in .init(rawValue: 42) }, end: { _ in },
+                                        now: { now }, sleep: { await gate.wait() })
+        let model = fixture.model()
+        model.start(surface: StreamSurface())
+        model.receive(fixture.update(.firstFrame))
+        model.availabilityChanged(active: false, background: false, protectedDataAvailable: true)
+        model.receive(fixture.update(.reconnecting))
+        model.availabilityChanged(active: false, background: true, protectedDataAvailable: true)
+
+        #expect(model.phase == .reconnecting && !model.dismissWhenStopped)
+        #expect(fixture.completedStops == 0)
+
+        now = 5
+        model.receive(fixture.update(.reconnected))
+        model.availabilityChanged(active: true, background: false, protectedDataAvailable: true)
+        #expect(model.phase == .streaming && model.inputFocused)
+        await gate.release()
+        model.stop()
+        await model.waitUntilStopped()
+    }
+
     @Test func backgroundDuringRecoveryCannotBeRevivedByLateLiveEvent() async {
         let fixture = PlaybackFixture()
         let model = fixture.model()

@@ -51,6 +51,44 @@ struct StreamWindowFirstFrameTests {
         #expect(!stream.awaitingFirstFrameFadeIn)
     }
 
+    /// A generation bump mid-fade supersedes the completion's work, but the
+    /// reveal gate must still clear: a latched flag suppresses every later
+    /// presentation-options update.
+    @Test func aMidFadeGenerationBumpCannotLatchTheRevealGate() async throws {
+        let stream = StreamWindow()
+        stream.coversNotch = false
+        stream.userBackgrounded = true
+        stream.awaitingFirstFrameFadeIn = true
+        stream.fadeInOnFirstFrame()
+        #expect(stream.presentationRevealInProgress)
+        stream.coverSlideGeneration &+= 1
+        for _ in 0..<200 where stream.presentationRevealInProgress {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(!stream.presentationRevealInProgress)
+    }
+
+    /// The host app's options are captured once per fullscreen session; the
+    /// return from the mini player re-enters with the streaming flags live
+    /// and must not overwrite the saved copy close() restores.
+    @Test func reEnteringFullScreenKeepsTheHostsSavedPresentationOptions() throws {
+        let stream = StreamWindow()
+        let hostOptions: NSApplication.PresentationOptions = [.autoHideMenuBar, .autoHideDock]
+        let current = NSApp.presentationOptions
+        defer {
+            NSApp.presentationOptions = current
+            stream.setCursorHidden(false)
+        }
+        NSApp.presentationOptions = hostOptions
+
+        stream.presentFullScreen(firstShow: true)
+        #expect(stream.previousPresentationOptions == hostOptions)
+
+        NSApp.presentationOptions = StreamWindow.streamingPresentationOptions(coversNotch: true)
+        stream.presentFullScreen(firstShow: false)
+        #expect(stream.previousPresentationOptions == hostOptions)
+    }
+
     @Test func closeDuringNativeEntryNeverRevealsAPendingPicture() {
         let stream = StreamWindow()
         stream.coversNotch = false

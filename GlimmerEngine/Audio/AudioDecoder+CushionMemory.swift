@@ -432,6 +432,9 @@ extension AudioDecoder {
             effectiveCushionMaxMs = Self.cushionMaxMs(forLink: resolvedLink)
             effectiveOverrunCeilingMs = effectiveCushionMaxMs + Self.bufferOverrunCeilingSlackMs
             cushionLinkClass = resolvedLink
+            if resolvedLink != "unknown" {
+                cushionSeedKey = Self.cushionMemoryKey(host: cushionHostLabel, link: resolvedLink)
+            }
             cushionLinkResolved = true
             audioMeterLock.unlock()
             return

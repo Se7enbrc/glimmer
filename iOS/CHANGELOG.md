@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026.12.2
+
+- Fix iPhone and iPad background-grace task cleanup and re-entry while
+  reconnecting.
+
+- Fix video decoder teardown, frame pacing cadence, audio cushion memory
+  persistence, and reconnect input rebinding edge cases.
+
 ## 2026.12.1
 
 - iPhone and iPad can send the streamed picture to a connected display while

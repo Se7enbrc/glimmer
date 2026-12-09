@@ -197,6 +197,22 @@ struct VideoDecoderEnqueueTests {
         #expect(decoder.performRendererSubmission(restarted, sampleBuffer: frame, enqueue: { _ in }))
     }
 
+    /// A governor repaint answers for itself: with nothing admitted yet, and once the stream
+    /// has stopped, it refuses; after a real present it re-commits and says so.
+    @Test func governorRepaintOnlyReportsSuccessWhenTheRecommitIsEnqueued() throws {
+        let decoder = liveDecoder(format: StreamProtocol.VIDEO_FORMAT_H265)
+        defer { decoder.teardown() }
+        let sample = try orderedSample(value: 1500)
+
+        #expect(!decoder.repaintFrameForGovernor(sample))
+        #expect(decoder.performRendererSubmission(
+            try #require(decoder.rendererSubmission()), sampleBuffer: sample, enqueue: { _ in }))
+        #expect(decoder.repaintFrameForGovernor(sample))
+
+        decoder.isStreaming = false
+        #expect(!decoder.repaintFrameForGovernor(sample))
+    }
+
     @Test(arguments: [false, true])
     func decodedEpochTravelsWithTheImage(paced: Bool) throws {
         let decoder = liveDecoder(format: StreamProtocol.VIDEO_FORMAT_H265)
@@ -254,6 +270,38 @@ struct VideoDecoderEnqueueTests {
         decoder.teardown()
         #expect(decoder.claimFirstDecodedFrame())
         #expect(!decoder.claimFirstDecodedFrame())
+    }
+
+    /// Two teardown paths can race the refcon release. The slot clears before
+    /// the release, so the loser sees nil instead of over-releasing the
+    /// decoder, and the retain is balanced exactly once.
+    @Test func concurrentRefconReleasesReleaseTheRetainOnce() {
+        let decoder = VideoDecoder()
+        decoder.outputCallbackRefcon = Unmanaged.passRetained(decoder)
+        weak let observed = decoder
+        // Borrowed references only: the refcon's retain is the one at risk,
+        // so an over-release reaches zero and deallocates the decoder.
+        let pointer = UInt(bitPattern: Unmanaged.passUnretained(decoder).toOpaque())
+        let start = DispatchSemaphore(value: 0)
+        let finished = DispatchGroup()
+        for _ in 0..<64 {
+            finished.enter()
+            Thread {
+                start.wait()
+                guard let raw = UnsafeMutableRawPointer(bitPattern: pointer) else {
+                    Issue.record("Missing decoder pointer")
+                    finished.leave()
+                    return
+                }
+                Unmanaged<VideoDecoder>.fromOpaque(raw).takeUnretainedValue()
+                    .releaseOutputCallbackRefcon()
+                finished.leave()
+            }.start()
+        }
+        for _ in 0..<64 { start.signal() }
+        #expect(finished.wait(timeout: .now() + 5) == .success)
+        #expect(decoder.outputCallbackRefcon == nil)
+        #expect(observed === decoder)
     }
 
     @Test func aConcurrentColorChangeCannotReplaceAPreparedFramesColorSpace() async throws {

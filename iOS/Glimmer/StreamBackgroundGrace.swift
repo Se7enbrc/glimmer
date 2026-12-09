@@ -25,6 +25,10 @@ final class StreamBackgroundGrace {
 
     init(calls: Calls = Calls()) { self.calls = calls }
 
+    /// True while a background lease is held, so a re-entry reuses it instead of
+    /// tearing the session down around a grace that is already running.
+    var isRunning: Bool { identifier != .invalid }
+
     func prepare(expired: @escaping @MainActor @Sendable () -> Void) {
         guard identifier == .invalid else { return }
         generation &+= 1
@@ -45,6 +49,7 @@ final class StreamBackgroundGrace {
             do { try await calls.sleep() } catch { return }
             guard let self, generation == attempt, !Task.isCancelled else { return }
             expired()
+            finish()
         }
     }
 

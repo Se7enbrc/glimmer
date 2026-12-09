@@ -56,6 +56,7 @@ extension StreamWindow {
 
         coverSlideGeneration &+= 1
         presentationRevealInProgress = entering
+        presentationRevealGeneration = entering ? coverSlideGeneration : nil
         let generation = coverSlideGeneration
         // Clear only while sliding, so the desktop shows beside the picture.
         window.isOpaque = false
@@ -73,6 +74,7 @@ extension StreamWindow {
     /// Back to rest: identity, opaque, clickable. Cancels any slide in flight.
     func resetCoverSlide() {
         presentationRevealInProgress = false
+        presentationRevealGeneration = nil
         coverSlideGeneration &+= 1
         displayLayer.removeAnimation(forKey: Self.coverSlideKey)
         window.isOpaque = true
@@ -124,12 +126,14 @@ extension StreamWindow {
     func fadeCover(entering: Bool, completion: @escaping @MainActor () -> Void) {
         resetCoverSlide()
         presentationRevealInProgress = entering
+        presentationRevealGeneration = entering ? coverSlideGeneration : nil
         let generation = coverSlideGeneration
         window.ignoresMouseEvents = !entering || awaitingFirstFrameFadeIn
         let settle: @MainActor () -> Void = { [weak self] in
             guard let self, !self.didClose, self.coverSlideGeneration == generation else { return }
             self.coverSlideGeneration &+= 1
             self.presentationRevealInProgress = false
+            self.presentationRevealGeneration = nil
             if entering { self.window.alphaValue = 1 }
             completion()
         }

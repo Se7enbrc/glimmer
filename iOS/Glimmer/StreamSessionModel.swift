@@ -264,7 +264,11 @@ final class StreamSessionModel {
         playback?.setVisible?(canStart, visibility)
         if !protectedDataAvailable || !returnedInTime { disconnect(); return }
         if !active {
-            guard playback != nil, phase != .reconnecting else { disconnect(); return }
+            // A lease already held (the scene went inactive first) keeps running its grace
+            // through a recovery; only a stream that lost the scene cold disconnects at once.
+            guard playback != nil, phase != .reconnecting || backgroundGrace.isRunning else {
+                disconnect(); return
+            }
             backgroundGrace.prepare { [weak self] in self?.disconnect() }
             if background { backgroundGrace.leave { [weak self] in self?.disconnect() } }
         }

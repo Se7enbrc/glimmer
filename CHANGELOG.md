@@ -1,6 +1,17 @@
 # Changelog
 
-## 2026.11.1 - Unreleased
+## 2026.12.2
+
+- Fix stream window reveal and full-screen presentation-options restore races
+  when switching between full screen and the mini-player.
+
+- Fix video decoder teardown, frame pacing cadence, audio cushion memory
+  persistence, and reconnect input rebinding edge cases.
+
+- Fix controller battery failure logging across consecutive streams and guard
+  Mac input-thread timing setup.
+
+## 2026.11.1
 
 - Windowed streams show the picture edge-to-edge, with native window buttons on
   hover. Drag the top edge of a window or mini-player while the pointer is

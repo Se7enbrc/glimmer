@@ -132,4 +132,23 @@ struct LauncherGalleryTests {
         expiration?()
         #expect(stopped == 1 && ended == 1)
     }
+
+    @Test func timerExpirationEndsLease() async {
+        var ended = 0
+        var stopped = 0
+        var onEnd: (() -> Void)?
+        let grace = StreamBackgroundGrace(calls: .init(begin: { _ in .init(rawValue: 1) },
+                                                       end: { _ in
+                                                           ended += 1
+                                                           onEnd?()
+                                                           onEnd = nil
+                                                       },
+                                                       sleep: {}))
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            onEnd = { continuation.resume() }
+            grace.prepare { stopped += 1 }
+            grace.leave { stopped += 1 }
+        }
+        #expect(stopped == 1 && ended == 1)
+    }
 }

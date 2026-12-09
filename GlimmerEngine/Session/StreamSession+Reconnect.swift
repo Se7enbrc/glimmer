@@ -286,13 +286,13 @@ extension StreamSession {
         }
         #endif
         bridge?.beginAttempt(attemptID)
-        publicInput?.rebind(to: fresh, attempt: attemptID, holdActivation: bitrateChange != nil)
         await MainActor.run {
             setup.input.setBackend(fresh)
             setup.video.setBackend(fresh)
             setup.input.configure(config)
         }
         guard isStreaming, !stopInProgress, !Task.isCancelled else { return }
+        publicInput?.rebind(to: fresh, attempt: attemptID, holdActivation: bitrateChange != nil)
         if let bridge {
             await wireMediaCallbacks(setup: setup, bridge: bridge, attempt: attemptID,
                 suppressFirstFrame: bitrateChange != nil)
