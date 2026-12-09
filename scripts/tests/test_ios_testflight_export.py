@@ -62,10 +62,11 @@ class ExportPolicyTests(FixtureTestCase):
 
     def test_upload_accepts_external_eligible_receipt(self):
         self.tool.side_effect = [
-            subprocess.CompletedProcess([], 0, b'--upload-package --api-key --api-issuer --wait', b''),
+            subprocess.CompletedProcess([], 0, b'--upload-package --api-key --api-issuer', b''),
             subprocess.CompletedProcess([], 0, b'{"success-message":"Uploaded"}', b'')]
         self.upload(self.receipt)
         self.assertIn('--upload-package', self.tool.call_args.args[0])
+        self.assertNotIn('--wait', self.tool.call_args.args[0])
         self.secret.assert_called_once()
         self.cleanup.assert_called_once()
         result = json.loads((self.root / 'upload.json').read_text())
