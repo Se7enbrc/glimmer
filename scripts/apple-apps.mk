@@ -17,9 +17,15 @@ tvos-app:
 tvos-device:
 	@$(MAKE) -C tvOS app CONFIG=Release DESTINATION='generic/platform=tvOS'
 
+# TVOS_TEST_DRIVER set (M4): the pinned compiler builds, the host-matched XCTest drives test-run.
 tvos-test:
 	@dest="$(TVOS_DESTINATION)"; [ -n "$$dest" ] || dest=$$(scripts/ci-tvos-simulator.sh) || exit 1; \
-	$(MAKE) -C tvOS test TEST_DESTINATION="$$dest"
+	if [ -n "$(TVOS_TEST_DRIVER)" ]; then \
+	  $(MAKE) -C tvOS test-build && \
+	    $(MAKE) -C tvOS test-run TEST_DESTINATION="$$dest" DEVELOPER_DIR="$(TVOS_TEST_DRIVER)"; \
+	else \
+	  $(MAKE) -C tvOS test TEST_DESTINATION="$$dest"; \
+	fi
 
 tvos-build-tests:
 	@$(MAKE) -C tvOS test-build
