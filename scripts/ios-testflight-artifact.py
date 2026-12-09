@@ -167,7 +167,7 @@ def uuids(binary):
 
 def validate_archive(root, expected, check_symbols=True):
     files = regular_files(root)
-    if {p.name for p in root.iterdir()} - {'Info.plist', 'Products', 'dSYMs', 'BCSymbolMaps'}:
+    if {p.name for p in root.iterdir()} - {'Info.plist', 'Products', 'dSYMs', 'BCSymbolMaps', 'Assets'}:
         raise ValueError('unexpected archive root content')
     applications = root / 'Products/Applications'
     if {p.name for p in applications.iterdir()} != {f'{APP_NAME}.app'}:

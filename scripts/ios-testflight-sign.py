@@ -252,7 +252,7 @@ def upload(output, expected):
         raise ValueError('invalid App Store Connect key identifiers')
     help_result = run(['xcrun', 'altool', '--help'])
     help_text = (help_result.stdout + help_result.stderr).decode(errors='replace')
-    if not all(option in help_text for option in ('--upload-package', '--api-key', '--api-issuer', '--wait')):
+    if not all(option in help_text for option in ('--upload-package', '--api-key', '--api-issuer')):
         raise ValueError('installed altool does not support the reviewed upload interface')
     root = private_root()
     root.mkdir(mode=0o700)
@@ -260,7 +260,8 @@ def upload(output, expected):
         secret_file('ASC_KEY_BASE64', root / f'AuthKey_{key}.p8')
         env = dict(os.environ, API_PRIVATE_KEYS_DIR=str(root))
         env.pop('ASC_KEY_BASE64', None)
-        result = subprocess.run(['xcrun', 'altool', '--upload-package', str(ipa), '--wait',
+        # Omit --wait: Xcode 26.6 altool aborts with SIGABRT (-6) during processing wait after upload.
+        result = subprocess.run(['xcrun', 'altool', '--upload-package', str(ipa),
                                  '--api-key', key, '--api-issuer', issuer, '--output-format', 'json'],
                                 env=env, capture_output=True, timeout=1200)
         outcome = delivery_outcome(result.returncode, result.stdout)
