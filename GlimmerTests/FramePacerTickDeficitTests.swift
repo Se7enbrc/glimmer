@@ -138,6 +138,30 @@ struct FramePacerTickDeficitTests {
         #expect(pacer.tickDeficit.tickDeficitSince.isNaN)
     }
 
+    /// A refused repaint committed nothing, so it must not spend the cooldown the next
+    /// repaint waits on; an enqueued one does.
+    @Test func refusedGovernorRepaintLeavesTheCooldownUnspent() throws {
+        let pacer = try makeTestPacer()
+        pacer.tickDeficit.deficitModeActive = true
+        pacer.tickDeficit.lastPresentedSampleBuffer = try makeEmptySampleBuffer()
+        let attempts = OSAllocatedUnfairLock(initialState: 0)
+        pacer.onDeficitRepaint = { _ in attempts.withLock { $0 += 1; return false } }
+
+        pacer.maybeRepaintForGovernor(interval: 1.0 / 120)
+        pacer.maybeRepaintForGovernor(interval: 1.0 / 120)
+
+        #expect(attempts.withLock { $0 } == 2)
+        #expect(pacer.tickDeficit.lastRepaintHostTime.isNaN)
+        #expect(pacer.tickDeficit.deficitRepaints == 0)
+
+        pacer.onDeficitRepaint = { _ in true }
+        pacer.maybeRepaintForGovernor(interval: 1.0 / 120)
+        pacer.maybeRepaintForGovernor(interval: 1.0 / 120)
+
+        #expect(pacer.tickDeficit.lastRepaintHostTime.isFinite)
+        #expect(pacer.tickDeficit.deficitRepaints == 1)
+    }
+
     @Test func oversizedServiceGapReseedsWithoutVerdict() throws {
         let pacer = try makePacer()
         var now = 100.0

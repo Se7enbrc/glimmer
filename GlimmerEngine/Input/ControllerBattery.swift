@@ -103,6 +103,7 @@ package final class ControllerBattery: @unchecked Sendable {
         timer?.cancel()
         timer = nil
         pads.removeAll()
+        loggedReportFailureCodes.removeAll()
         pause()
     }
 

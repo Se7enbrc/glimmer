@@ -9,20 +9,23 @@ import Foundation
 
 extension VideoDecoder {
 
-    /// Re-submit the same pixels to keep the compositor active when display ticks collapse.
-    /// The pacer limits repeats to stream cadence after two silent intervals. Separate trace
-    /// events preserve visibility without inflating rendered FPS, drops or latency histograms.
-    nonisolated func repaintFrameForGovernor(_ sampleBuffer: CMSampleBuffer, modeGeneration: UInt64? = nil) {
+    /// Re-submit the same pixels to keep the compositor active when display ticks collapse,
+    /// rate-limited by the pacer to stream cadence after two silent intervals. Says whether the
+    /// re-commit reached the renderer, so a refusal never burns the pacer's cooldown window.
+    @discardableResult
+    nonisolated func repaintFrameForGovernor(
+        _ sampleBuffer: CMSampleBuffer, modeGeneration: UInt64? = nil
+    ) -> Bool {
         // Best effort: the off-tick release path remains responsible for delivering new frames.
-        guard let submission = rendererSubmission(modeGeneration: modeGeneration) else { return }
+        guard let submission = rendererSubmission(modeGeneration: modeGeneration) else { return false }
         let renderer = submission.renderer
         guard renderer.status != .failed else {
             recordRendererDecision(.repaintRejectedFailed, sampleBuffer: sampleBuffer)
-            return
+            return false
         }
         guard renderer.isReadyForMoreMediaData else {
             recordRendererDecision(.repaintRejectedNotReady, sampleBuffer: sampleBuffer)
-            return
+            return false
         }
         // Share the pixels but give the renderer a distinct object. Display-immediately prevents
         // the already-shown PTS from being treated as stale.
@@ -32,12 +35,13 @@ extension VideoDecoder {
             sampleBufferOut: &copy)
         guard status == noErr, let repaint = copy else {
             recordRendererDecision(.repaintCopyFailed, sampleBuffer: sampleBuffer)
-            return
+            return false
         }
         Self.markForImmediateDisplay(repaint)
         guard performRendererSubmission(submission, sampleBuffer: repaint, repainting: true,
-                                        enqueue: { $0.enqueue(repaint) }) else { return }
+                                        enqueue: { $0.enqueue(repaint) }) else { return false }
         recordRendererDecision(.repaintEnqueued, sampleBuffer: sampleBuffer)
+        return true
     }
 
     /// The existing bounded frame writer owns I/O; telemetry-off never extracts frame identity.

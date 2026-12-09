@@ -108,12 +108,16 @@ extension FramePacer {
            sinceRelease > interval * FramePacer.repaintAfterIdleIntervals,
            sinceRepaint >= interval,
            let sampleBuffer = tickDeficit.lastPresentedSampleBuffer {
-            tickDeficit.lastRepaintHostTime = now
-            tickDeficit.deficitRepaints &+= 1
             repaint = sampleBuffer
         }
         lock.unlock()
-        guard let repaint else { return }
-        onDeficitRepaint?(repaint)
+        guard let repaint, onDeficitRepaint?(repaint) == true else { return }
+        // A refusal (a renderer that is failed or not ready) committed nothing, so the
+        // next beat may try again instead of waiting out a window nobody used.
+        let stamped = CFAbsoluteTimeGetCurrent()
+        lock.lock()
+        tickDeficit.lastRepaintHostTime = stamped
+        tickDeficit.deficitRepaints &+= 1
+        lock.unlock()
     }
 }

@@ -31,12 +31,13 @@ extension StreamWindow {
     /// frame; the return from the mini player is already showing video, so
     /// it stays opaque and takes the presentation options at once.
     func presentFullScreen(firstShow: Bool) {
-        // 1. Save the host app's current presentation options so we can put
-        //    them back verbatim on close(). Pulling this from NSApp at
-        //    show() time (rather than caching a constant) means we cooperate
-        //    with anything else in the app that fiddles with presentation
-        //    options between sessions.
-        previousPresentationOptions = NSApp.presentationOptions
+        // 1. Save the host app's options once per fullscreen session, so
+        //    close() restores them verbatim. A return from the mini player
+        //    re-enters with the streaming flags live and must not overwrite
+        //    the saved copy.
+        if previousPresentationOptions == nil {
+            previousPresentationOptions = NSApp.presentationOptions
+        }
 
         // 2. The menu bar and Dock stay until the first frame: the fade-in hides
         //    them, since hiding them now shows a bare desktop through the

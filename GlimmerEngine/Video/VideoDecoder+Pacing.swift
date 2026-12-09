@@ -23,7 +23,7 @@ extension VideoDecoder {
                     self?.presentFrame(sample, modeGeneration: generation) ?? false
                 }
                 newValue?.onDeficitRepaint = { [weak self] sample in
-                    self?.repaintFrameForGovernor(sample, modeGeneration: generation)
+                    self?.repaintFrameForGovernor(sample, modeGeneration: generation) ?? false
                 }
                 // Publish invalidation without waiting for an in-flight renderer enqueue on main.
                 presentationModeGeneration.store(generation, ordering: .releasing)

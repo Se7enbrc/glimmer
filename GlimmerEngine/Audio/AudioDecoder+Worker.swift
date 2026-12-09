@@ -149,17 +149,26 @@ extension AudioDecoder {
 
     func enqueuePCM(_ buffer: AVAudioPCMBuffer, isSilence: Bool, completion: @Sendable () -> Void) {
         defer { completion() }
+        let frames = UInt64(buffer.frameLength)
         guard let output = halOutput, let channels = buffer.floatChannelData else {
             audioMeterLock.withLock {
-                framesScheduled -= UInt64(buffer.frameLength)
-                if isSilence { pendingSilenceFrames -= min(pendingSilenceFrames, UInt64(buffer.frameLength)) }
+                framesScheduled -= frames
+                if isSilence {
+                    let rollback = min(pendingSilenceFrames, frames)
+                    pendingSilenceFrames -= rollback
+                    driftAnchorFramesPlayed -= min(driftAnchorFramesPlayed, rollback)
+                }
             }
             return
         }
         if !output.queue.pointee.write(channels, frames: Int(buffer.frameLength), isSilence: isSilence) {
             audioMeterLock.withLock {
-                framesScheduled -= UInt64(buffer.frameLength)
-                if isSilence { pendingSilenceFrames -= min(pendingSilenceFrames, UInt64(buffer.frameLength)) }
+                framesScheduled -= frames
+                if isSilence {
+                    let rollback = min(pendingSilenceFrames, frames)
+                    pendingSilenceFrames -= rollback
+                    driftAnchorFramesPlayed -= min(driftAnchorFramesPlayed, rollback)
+                }
             }
             TelemetryCounters.shared.audioOverrunTotal.increment()
         }

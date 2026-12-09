@@ -41,7 +41,10 @@ enum MacTransport {
     }
     static func configureInputThread() {
         var timebase = mach_timebase_info_data_t()
-        mach_timebase_info(&timebase)
+        guard mach_timebase_info(&timebase) == KERN_SUCCESS, timebase.numer != 0 else {
+            Diag.warn("input send thread: no Mach timebase; staying userInteractive", "NativeConnection")
+            return
+        }
         func ticks(_ nanos: UInt64) -> UInt32 {
             UInt32(nanos * UInt64(timebase.denom) / UInt64(timebase.numer))
         }

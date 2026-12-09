@@ -49,6 +49,7 @@ extension StreamWindow {
         }
         presentationRevealInProgress = true
         let generation = coverSlideGeneration
+        presentationRevealGeneration = generation
         NSAnimationContext.runAnimationGroup({ ctx in
             ctx.duration = Motion.short
             ctx.allowsImplicitAnimation = true
@@ -59,8 +60,13 @@ extension StreamWindow {
             // so we are already on the MainActor - assumeIsolated bridges the
             // SDK's non-isolated @Sendable handler back to MainActor state.
             MainActor.assumeIsolated {
-                guard !self.didClose, self.coverSlideGeneration == generation else { return }
+                // Only the owning reveal clears the gate: a superseded
+                // completion still releases it, so the flag can never latch,
+                // but never one a newer reveal has taken over.
+                guard self.presentationRevealGeneration == generation else { return }
+                self.presentationRevealGeneration = nil
                 self.presentationRevealInProgress = false
+                guard !self.didClose, self.coverSlideGeneration == generation else { return }
                 self.applyPresentationOptions(coversNotch: cover)
                 self.refreshPresentationVisibility(reason: .firstFrameRevealCompleted)
             }

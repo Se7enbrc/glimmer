@@ -260,9 +260,10 @@ package final class FramePacer: @unchecked Sendable {
     /// rendered frame. Deliberately separate from `willPresent`: a repaint must
     /// not inflate fps_rendered / o2p / cadence telemetry (renders==received is
     /// the degraded mode's verification contract), so it cannot route through
-    /// `presentFrame`. Set once at `startPacing` before frames flow, like
-    /// `willPresent`. Invoked on `pacingQueue` only.
-    var onDeficitRepaint: (@Sendable (_ sampleBuffer: CMSampleBuffer) -> Void)?
+    /// `presentFrame`. Invoked on `pacingQueue` only; it returns whether the
+    /// re-commit reached the renderer, and only then may the pacer start the
+    /// cooldown the next repaint waits on.
+    var onDeficitRepaint: (@Sendable (_ sampleBuffer: CMSampleBuffer) -> Bool)?
 
     // No `onSustainedLag`/IDR-escalation hook: a presentation-timing drop of an
     // already-decoded CMSampleBuffer leaves the reference chain intact, so a keyframe

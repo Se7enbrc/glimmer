@@ -184,6 +184,9 @@ public final class StreamWindow {
     public var onDisplaysWoke: (@MainActor () -> Void)?
 
     var presentationRevealInProgress = false
+    /// Which reveal owns `presentationRevealInProgress`, so a superseded
+    /// completion clears neither a latch nor a newer fade's gate.
+    var presentationRevealGeneration: Int?
     var pendingFirstFrameReveal = false
     /// Set by show(), cleared by the first-frame fade-in. Until then the window
     /// is invisible and passes clicks through to the launcher's Cancel, and it

@@ -92,7 +92,9 @@ extension VideoDecoder {
             log.error("VTDecompressionSessionCreate failed: \(status)")
             return false
         }
+        outputRefconLock.lock()
         self.outputCallbackRefcon = refcon
+        outputRefconLock.unlock()
 
         configureDecompressionSession(session)
 
@@ -122,13 +124,18 @@ extension VideoDecoder {
     }
 
     /// Release the +1 self-retain the VT output callback holds via its refcon
-    /// (created in `ensureDecompressionSession`). Idempotent - nil'ing the
-    /// stored `Unmanaged` guards against a double-release if two teardown
-    /// paths race. Call immediately after `VTDecompressionSessionInvalidate`
-    /// at every invalidation site.
+    /// (created in `ensureDecompressionSession`). Idempotent. Call immediately
+    /// after `VTDecompressionSessionInvalidate` at every invalidation site.
     nonisolated func releaseOutputCallbackRefcon() {
-        outputCallbackRefcon?.release()
+        // Take and clear atomically, so two teardown paths cannot both
+        // release the +1 retain. Release outside the lock: it can drop the
+        // last reference to the decoder.
+        let refcon: Unmanaged<VideoDecoder>?
+        outputRefconLock.lock()
+        refcon = outputCallbackRefcon
         outputCallbackRefcon = nil
+        outputRefconLock.unlock()
+        refcon?.release()
     }
 
     nonisolated func tearDownDecompressionSession() {
