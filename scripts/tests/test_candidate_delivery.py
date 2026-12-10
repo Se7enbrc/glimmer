@@ -97,7 +97,7 @@ class DeliveryControllerTests(FixtureTestCase):
         self.assertNotIn('download-artifact', control)
         self.assertNotIn('permission-workflows: write', control)
         self.assertLess(control.index('Require trusted main'), control.index('secrets.GLIMMER_RC_APP'))
-        for name in ('release.yml', 'ios-testflight.yml'):
+        for name in ('release.yml', 'ios-testflight.yml', 'tvos-testflight.yml'):
             workflow = (workflows / name).read_text()
             self.assertIn('candidate_reservation.py wait', workflow)
             self.assertNotIn('candidate_delivery.py', workflow)

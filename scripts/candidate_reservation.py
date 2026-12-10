@@ -16,9 +16,11 @@ from release_progress import progress, report
 
 BRANCH = 'refs/heads/release-candidate'
 RESERVATION = 'refs/heads/candidate-reservation'
-DELIVERIES = ('release.yml', 'ios-testflight-build.yml', 'ios-testflight.yml')
+DELIVERIES = ('release.yml', 'ios-testflight-build.yml', 'ios-testflight.yml',
+              'tvos-testflight-build.yml', 'tvos-testflight.yml')
 ADMISSIONS = {'.github/workflows/release.yml': {BRANCH, 'refs/heads/main'},
-              '.github/workflows/ios-testflight.yml': {'refs/heads/main'}}
+              '.github/workflows/ios-testflight.yml': {'refs/heads/main'},
+              '.github/workflows/tvos-testflight.yml': {'refs/heads/main'}}
 
 
 class AdmissionPending(ValueError):
