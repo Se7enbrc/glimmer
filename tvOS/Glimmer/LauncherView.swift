@@ -56,6 +56,7 @@ struct LauncherView: View {
                         .foregroundStyle(.secondary)
                 }
                 MenuRow(title: "Add PC…") { addPCRequested = true }
+                    .disabled(!model.storageAvailable)
             }
             .focusSection()
             .padding(.vertical, 4)

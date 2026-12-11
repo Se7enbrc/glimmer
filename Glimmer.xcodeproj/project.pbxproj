@@ -220,6 +220,7 @@
 		D1000052 /* Pairing+Crypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1000051 /* Pairing+Crypto.swift */; };
 		D1000054 /* Types+Cert.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1000053 /* Types+Cert.swift */; };
 		D100005A /* Identity+Loading.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1000059 /* Identity+Loading.swift */; };
+		E02000000000000000000252 /* KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02000000000000000000251 /* KeychainStore.swift */; };
 		D100005C /* Identity+Crypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = D100005B /* Identity+Crypto.swift */; };
 		D100005E /* AppModel+Lifecycle.swift in Sources */ = {isa = PBXBuildFile; fileRef = D100005D /* AppModel+Lifecycle.swift */; };
 		D2000097 /* AppModel+Defaults.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2000096 /* AppModel+Defaults.swift */; };
@@ -610,6 +611,7 @@
 		FC37441810C646A98BBD76F1 /* HostReadiness.swift in Sources */ = {isa = PBXBuildFile; fileRef = 793410BE9BD84BC6AD3D5068 /* HostReadiness.swift */; };
 		529ACE474BBC48E3AE9C99A7 /* PairingFailure.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBC6544C038B448B9A4B9670 /* PairingFailure.swift */; };
 		9A621DC44DF54B10B3656B77 /* PCCommunicationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B655C0313DBB4627B46D06FB /* PCCommunicationTests.swift */; };
+		E02000000000000000000254 /* KeychainStorageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E02000000000000000000253 /* KeychainStorageTests.swift */; };
 		A743B57A270B4BA0AA47418A /* NativeConnectionEvents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04D0EDAC65B5435CB48C2792 /* NativeConnectionEvents.swift */; };
 		B61D339480D440B28088209F /* MacTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5D3A145DE64486EB0AE27CD /* MacTransport.swift */; };
 		2071D28352D048BE92F11CB3 /* NativeBackend+Controllers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28DF57FD4090415197DA4D62 /* NativeBackend+Controllers.swift */; };
@@ -1090,6 +1092,7 @@
 		D1000051 /* Pairing+Crypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlimmerEngine/Network/Pairing+Crypto.swift"; sourceTree = SOURCE_ROOT; };
 		D1000053 /* Types+Cert.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlimmerEngine/Network/Types+Cert.swift"; sourceTree = SOURCE_ROOT; };
 		D1000059 /* Identity+Loading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlimmerEngine/Network/Identity+Loading.swift"; sourceTree = SOURCE_ROOT; };
+		E02000000000000000000251 /* KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlimmerEngine/Network/KeychainStore.swift"; sourceTree = SOURCE_ROOT; };
 		D100005B /* Identity+Crypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlimmerEngine/Network/Identity+Crypto.swift"; sourceTree = SOURCE_ROOT; };
 		D100005D /* AppModel+Lifecycle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppModel+Lifecycle.swift"; sourceTree = "<group>"; };
 		D2000096 /* AppModel+Defaults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppModel+Defaults.swift"; sourceTree = "<group>"; };
@@ -1477,6 +1480,7 @@
 		793410BE9BD84BC6AD3D5068 /* HostReadiness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlimmerEngine/Network/HostReadiness.swift"; sourceTree = SOURCE_ROOT; };
 		BBC6544C038B448B9A4B9670 /* PairingFailure.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlimmerEngine/Network/PairingFailure.swift"; sourceTree = SOURCE_ROOT; };
 		B655C0313DBB4627B46D06FB /* PCCommunicationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EnginePackageTests/PCCommunicationTests.swift"; sourceTree = SOURCE_ROOT; };
+		E02000000000000000000253 /* KeychainStorageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "EnginePackageTests/KeychainStorageTests.swift"; sourceTree = SOURCE_ROOT; };
 		04D0EDAC65B5435CB48C2792 /* NativeConnectionEvents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "GlimmerEngine/Session/NativeConnectionEvents.swift"; sourceTree = SOURCE_ROOT; };
 		E5D3A145DE64486EB0AE27CD /* MacTransport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineAdapters/MacTransport.swift; sourceTree = "<group>"; };
 		28DF57FD4090415197DA4D62 /* NativeBackend+Controllers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Session/NativeBackend+Controllers.swift"; sourceTree = "<group>"; };
@@ -2061,6 +2065,7 @@
 				0993F1C446DD4B81ADA982E8 /* AudioBoundaryTests.swift */,
 				3171EF6FC17440C0AA2CEF96 /* TransportBoundaryTests.swift */,
 				B655C0313DBB4627B46D06FB /* PCCommunicationTests.swift */,
+				E02000000000000000000253 /* KeychainStorageTests.swift */,
 				7E2D9DE57D16436AA178E464 /* EngineDiagnosticsBoundaryTests.swift */,
 				DEC0DE202609253700000002 /* AWDLHelperTests.swift */,
 				5EA320261010000000001302 /* ProcessRunnerTests.swift */,
@@ -2506,6 +2511,7 @@
 				D1000067 /* Network+Support.swift */,
 				AB00000007 /* Network.swift */,
 				D1000059 /* Identity+Loading.swift */,
+				E02000000000000000000251 /* KeychainStore.swift */,
 				D100005B /* Identity+Crypto.swift */,
 				AB00000005 /* Identity.swift */,
 				AB00000011 /* Discovery.swift */,
@@ -3042,6 +3048,7 @@
 				F8AA1A0DA38B488F9BFD757E /* AudioBoundaryTests.swift in Sources */,
 				075A848ED8264C2A8F6168B7 /* TransportBoundaryTests.swift in Sources */,
 				9A621DC44DF54B10B3656B77 /* PCCommunicationTests.swift in Sources */,
+				E02000000000000000000254 /* KeychainStorageTests.swift in Sources */,
 				1E1F825D58AE41FBA9EA5C17 /* EngineDiagnosticsBoundaryTests.swift in Sources */,
 				DEC0DE202609253700000001 /* AWDLHelperTests.swift in Sources */,
 				5EA320261010000000001301 /* ProcessRunnerTests.swift in Sources */,
@@ -3485,6 +3492,7 @@
 				D1000068 /* Network+Support.swift in Sources */,
 				AB00000008 /* Network.swift in Sources */,
 				D100005A /* Identity+Loading.swift in Sources */,
+				E02000000000000000000252 /* KeychainStore.swift in Sources */,
 				D100005C /* Identity+Crypto.swift in Sources */,
 				AB00000006 /* Identity.swift in Sources */,
 				AB00000012 /* Discovery.swift in Sources */,
