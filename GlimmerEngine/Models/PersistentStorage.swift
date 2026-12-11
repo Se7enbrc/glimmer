@@ -26,7 +26,13 @@ public enum PersistentStorage {
     public static var caches: URL {
         testRoot?.appendingPathComponent("Library/Caches", isDirectory: true) ?? URL.cachesDirectory
     }
-    public static var logs: URL { home.appendingPathComponent("Library/Logs/Glimmer", isDirectory: true) }
+    public static var logs: URL {
+        #if os(tvOS)
+        caches.appendingPathComponent("Logs/Glimmer", isDirectory: true)
+        #else
+        home.appendingPathComponent("Library/Logs/Glimmer", isDirectory: true)
+        #endif
+    }
 
     public static var defaults: UserDefaults {
         guard let testRoot else { return .standard }
@@ -37,7 +43,11 @@ public enum PersistentStorage {
     }
 
     public static func supportRoot(base: URL? = nil) -> URL {
+        #if os(tvOS)
+        checked(base ?? caches)
+        #else
         checked(base ?? applicationSupport)
+        #endif
     }
 
     /// Reject explicit production roots too, including symlinks that escape a test fixture.

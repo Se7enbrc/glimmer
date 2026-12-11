@@ -3,6 +3,7 @@
 
 import Foundation
 import GlimmerEngine
+import Security
 import Testing
 
 @testable import Glimmer_tvOS
@@ -136,6 +137,36 @@ func startAppLaunchesStream() async throws {
     #expect(launch.pcName == "Den PC")
     model.endStream()
     #expect(model.stream == nil)
+}
+
+@MainActor
+@Test("LauncherModel.make opens keychain-backed storage without creating Application Support")
+func makeOpensStorage() {
+    let model = LauncherModel.make()
+    #expect(model.storageAvailable)
+    #expect(model.message == nil)
+}
+
+@MainActor
+@Test("Keychain delete failure keeps the PC listed so forget can be retried")
+func forgetRetainsPCOnKeychainFailure() throws {
+    let suite = "tvos-forget-test-\(UUID().uuidString)"
+    let defaults = try #require(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set(try JSONEncoder().encode([denPC()]), forKey: "tvos.savedPCs")
+
+    let failure = KeychainStorageError(status: errSecIO, operation: "delete")
+    let failingKeychain = KeychainStore(
+        read: { _, _ in nil },
+        add: { _, _, _ in },
+        upsert: { _, _, _ in },
+        delete: { _, _ in throw failure })
+    let services = LauncherServices(defaults: defaults, keychain: failingKeychain)
+
+    #expect(throws: failure) { try services.forget("pc-1") }
+    #expect(try services.savedPCs().map(\.id) == ["pc-1"])
+    #expect(LauncherFailureCopy.message(failure)
+        == "Glimmer couldn't open its storage. Close the app and try again.")
 }
 
 @MainActor
