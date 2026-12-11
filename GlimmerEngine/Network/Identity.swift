@@ -173,15 +173,19 @@ package enum FileIdentityStore {
 
 public actor IdentityManager {
 
-    /// A failed named suite stays unavailable; never borrow another domain's identity.
-    let defaults: UserDefaults?
-    let storageRoot: @Sendable () throws -> URL
+    enum Backing {
+        case file(storageRoot: @Sendable () throws -> URL,
+                  defaults: UserDefaults?,
+                  migrateIdentity: @Sendable (String?) throws -> AdoptedQtIdentity?)
+        case keychain(store: KeychainStore, service: String, account: String)
+    }
+
+    let backing: Backing
     let protectedDataAvailable: @Sendable () -> Bool
-    let migrateIdentity: @Sendable (String?) throws -> AdoptedQtIdentity?
 
     /// Cached, fully-materialized identity. Built lazily on first access; once
     /// in memory we never touch disk again for the life of the actor.
-    package struct Identity {
+    package struct Identity: Codable, Sendable {
         let uniqueID: String   // 32-hex-char GUID
         let certPEM: String    // PEM-encoded X.509 certificate
         let keyPEM: String    // PEM-encoded RSA private key (PKCS#8)
@@ -198,18 +202,26 @@ public actor IdentityManager {
                   protectedDataAvailable: protectedDataAvailable, migrateIdentity: { _ in nil })
     }
 
+    public init(keychain: KeychainStore = .system,
+                service: String = KeychainStore.identityService,
+                account: String = KeychainStore.identityAccount,
+                protectedDataAvailable: @escaping @Sendable () -> Bool = { true }) {
+        backing = .keychain(store: keychain, service: service, account: account)
+        self.protectedDataAvailable = protectedDataAvailable
+    }
+
     package init(defaultsSuite: String?, storageRoot: @escaping @Sendable () throws -> URL,
                  protectedDataAvailable: @escaping @Sendable () -> Bool = { true },
                  migrateIdentity: @escaping @Sendable (String?) throws -> AdoptedQtIdentity?,
                  makeDefaults: @Sendable (String) -> UserDefaults? = { UserDefaults(suiteName: $0) }) {
+        let resolvedDefaults: UserDefaults?
         if let defaultsSuite {
-            self.defaults = makeDefaults(defaultsSuite)
+            resolvedDefaults = makeDefaults(defaultsSuite)
         } else {
-            self.defaults = PersistentStorage.defaults
+            resolvedDefaults = PersistentStorage.defaults
         }
-        self.storageRoot = storageRoot
+        backing = .file(storageRoot: storageRoot, defaults: resolvedDefaults, migrateIdentity: migrateIdentity)
         self.protectedDataAvailable = protectedDataAvailable
-        self.migrateIdentity = migrateIdentity
     }
 
     // MARK: Public surface

@@ -39,6 +39,7 @@ final class LauncherModel {
     var discoveryDenied = false
     var message: String?
     var active = false
+    var storageAvailable: Bool { calls != nil }
     var canForgetPC: Bool { active && !busy }
     var generation: UInt64 = 0
     var operation: Task<Void, Never>?
@@ -65,11 +66,7 @@ final class LauncherModel {
     }
 
     static func make() -> LauncherModel {
-        do {
-            let base = PersistentStorage.supportRoot()
-            try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
-            return LauncherModel(services: LauncherServices(base: base))
-        } catch { return LauncherModel(services: nil) }
+        LauncherModel(services: LauncherServices())
     }
 
     func availabilityChanged(active: Bool) {
