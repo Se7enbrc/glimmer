@@ -23,7 +23,13 @@ struct StreamView: View {
         .ignoresSafeArea()
         .overlay { statusOverlay }
         .overlay { controlOverlay }
-        .onExitCommand { model.toggleControls() }
+        .onExitCommand {
+            if model.phase.isEnded {
+                onDismiss()
+            } else {
+                model.toggleControls()
+            }
+        }
         .onChange(of: scenePhase, initial: true) { _, phase in
             model.availabilityChanged(active: phase == .active)
         }
@@ -41,11 +47,25 @@ struct StreamView: View {
         case .reconnecting:
             labeledNotice("Reconnecting to \(model.launch.pcName)…")
         case .ended(let message):
-            Text(message)
+            VStack(spacing: 24) {
+                Text(message)
+                    .font(.title3)
+                    .multilineTextAlignment(.center)
+                if let code = model.diagnosticCode {
+                    Text("Error code: \(code)")
+                        .font(.footnote.monospaced())
+                        .foregroundStyle(.secondary)
+                }
+                Button("Close") {
+                    onDismiss()
+                }
                 .font(.title3)
-                .padding(40)
-                .background(.black.opacity(0.6), in: .rect(cornerRadius: 16))
-                .foregroundStyle(.white)
+                .buttonBorderShape(.roundedRectangle)
+            }
+            .padding(40)
+            .background(.black.opacity(0.6), in: .rect(cornerRadius: 16))
+            .foregroundStyle(.white)
+            .focusSection()
         default:
             EmptyView()
         }

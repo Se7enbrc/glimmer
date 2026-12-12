@@ -13,17 +13,23 @@ struct StreamSurface: UIViewRepresentable {
     func makeUIView(context: Context) -> StreamSurfaceView {
         MainActor.assumeIsolated {
             let view = StreamSurfaceView()
-            onReady(view)
+            view.onWindowAttached = onReady
             return view
         }
     }
 
-    func updateUIView(_ uiView: StreamSurfaceView, context: Context) {}
+    func updateUIView(_ uiView: StreamSurfaceView, context: Context) {
+        MainActor.assumeIsolated {
+            uiView.onWindowAttached = onReady
+            uiView.notifyIfReady()
+        }
+    }
 }
 
 @MainActor
 final class StreamSurfaceView: UIView {
     private(set) var displayLayer = AVSampleBufferDisplayLayer()
+    var onWindowAttached: ((StreamSurfaceView) -> Void)?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -37,12 +43,23 @@ final class StreamSurfaceView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        notifyIfReady()
+    }
+
     override func layoutSubviews() {
         super.layoutSubviews()
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         displayLayer.frame = bounds
         CATransaction.commit()
+        notifyIfReady()
+    }
+
+    func notifyIfReady() {
+        guard window?.windowScene?.screen != nil else { return }
+        onWindowAttached?(self)
     }
 
     var streamPixels: CGSize {
