@@ -95,6 +95,15 @@ extension InputForwarder {
                 pushHID(state.device)
             }
         }
+        for state in attachedTritonControllers.values {
+            guard let current = state.device.state else { continue }
+            if controllerNeedsRelease(slot: state.slot, buttons: current.buttons,
+                                      leftDown: current.analog.leftTrigger > 0,
+                                      rightDown: current.analog.rightTrigger > 0)
+                || inputCore.mouseNeedsUpdate(slot: state.slot, buttons: current.buttons, analog: current.analog) {
+                pushSteamTriton(state.device)
+            }
+        }
     }
 
     func inputOwnershipLost(reason: String, includingControllers: Bool = true) {

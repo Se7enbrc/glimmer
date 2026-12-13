@@ -45,8 +45,8 @@ extension InputForwarder {
         inputCore.withLock { inputCore.hidRegistrations[slot] = token }
         device.setStateHandler { [inputCore] state, timestamp in
             inputCore.receiveHID(slot: slot, token: token, buttons: state.buttons,
-                                 analog: state.analog, capturedAt: timestamp)
-            inputCore.forwardDualTouchpad(slot: slot, left: state.leftPad, right: state.rightPad)
+                                 analog: state.analog, capturedAt: timestamp,
+                                 dualTouchpad: (state.leftPad, state.rightPad))
         }
         SteamTritonManager.shared.register(slot: slot, device: device)
         if isReady { pushSteamTriton(device) }
