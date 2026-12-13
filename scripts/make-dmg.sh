@@ -38,7 +38,7 @@ ICON_Y=200
 
 [ -d "$APP" ] || { echo "ERR: app bundle not found at $APP" >&2; exit 1; }
 
-WORK="$(mktemp -d -t glimmer-dmg)"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/glimmer-dmg.XXXXXX")"
 STAGE="$WORK/stage"
 RW="$WORK/rw.dmg"
 DEV=""
@@ -77,19 +77,27 @@ SIZE_KB=$(( $(du -sk "$STAGE" | awk '{print $1}') + 40000 ))
 
 echo "  ▶ creating read/write image (${SIZE_KB}k)"
 rm -f "$RW"
-hdiutil create -srcfolder "$STAGE" -volname "$VOLNAME" -fs HFS+ \
-	-fsargs "-c c=64,a=16,e=16" -format UDRW -size "${SIZE_KB}k" "$RW" >/dev/null
+ATTACHABLE=1
+if ! hdiutil create -srcfolder "$STAGE" -volname "$VOLNAME" -fs HFS+ \
+	-fsargs "-c c=64,a=16,e=16" -format UDRW -size "${SIZE_KB}k" "$RW" >/dev/null 2>"$WORK/hdiutil.err"; then
+	echo "  ! read/write image creation unavailable (sandbox/headless); building unstyled HFS+ image via makehybrid" >&2
+	sed 's/^/    /' "$WORK/hdiutil.err" >&2 || true
+	rm -f "$RW"
+	hdiutil makehybrid -hfs -hfs-volume-name "$VOLNAME" -o "$RW" "$STAGE" >/dev/null
+	ATTACHABLE=0
+fi
 
-DEV="$(hdiutil attach -readwrite -noverify -noautoopen "$RW" | { grep '^/dev/' || true; } | head -1 | awk '{print $1}')"
-[ -n "$DEV" ] || { echo "ERR: could not attach the read/write image" >&2; exit 1; }
-MOUNT="/Volumes/$VOLNAME"
-[ -d "$MOUNT" ] || { echo "ERR: $MOUNT did not appear after attach" >&2; exit 1; }
+if [ "$ATTACHABLE" = "1" ]; then
+	DEV="$(hdiutil attach -readwrite -noverify -noautoopen "$RW" | { grep '^/dev/' || true; } | head -1 | awk '{print $1}')"
+	[ -n "$DEV" ] || { echo "ERR: could not attach the read/write image" >&2; exit 1; }
+	MOUNT="/Volumes/$VOLNAME"
+	[ -d "$MOUNT" ] || { echo "ERR: $MOUNT did not appear after attach" >&2; exit 1; }
 
-if [ "$STYLED" = "1" ]; then
-	echo "  ▶ setting the Finder window (${WIN_W}x${WIN_H}, ${ICON_SIZE}px icons)"
-	# Written to a file rather than inlined so the quoting stays readable, and
-	# so a failure here is a warning rather than a broken release.
-	cat >"$WORK/style.applescript" <<APPLESCRIPT
+	if [ "$STYLED" = "1" ]; then
+		echo "  ▶ setting the Finder window (${WIN_W}x${WIN_H}, ${ICON_SIZE}px icons)"
+		# Written to a file rather than inlined so the quoting stays readable, and
+		# so a failure here is a warning rather than a broken release.
+		cat >"$WORK/style.applescript" <<APPLESCRIPT
 on run argv
 	set volName to item 1 of argv
 	set appName to item 2 of argv
@@ -119,35 +127,36 @@ on run argv
 	end tell
 end run
 APPLESCRIPT
-	if osascript "$WORK/style.applescript" "$VOLNAME" "$(basename "$APP")" >/dev/null 2>"$WORK/osa.err"; then
-		echo "  ✓ window styled"
-	else
-		echo "  ! Finder styling failed - shipping an unstyled DMG. Detail:" >&2
-		sed 's/^/    /' "$WORK/osa.err" >&2 || true
-		STYLED=0
+		if osascript "$WORK/style.applescript" "$VOLNAME" "$(basename "$APP")" >/dev/null 2>"$WORK/osa.err"; then
+			echo "  ✓ window styled"
+		else
+			echo "  ! Finder styling failed - shipping an unstyled DMG. Detail:" >&2
+			sed 's/^/    /' "$WORK/osa.err" >&2 || true
+			STYLED=0
+		fi
 	fi
-fi
 
-# Give Finder a moment to flush .DS_Store, then verify it actually landed.
-sync
-sleep 1
-if [ -f "$MOUNT/.DS_Store" ]; then
-	echo "  ✓ .DS_Store baked in ($(wc -c <"$MOUNT/.DS_Store" | tr -d ' ') bytes)"
-elif [ "$STYLED" = "1" ]; then
-	echo "  ! no .DS_Store on the volume - the window settings may not stick" >&2
-fi
-
-chmod -Rf go-w "$MOUNT" >/dev/null 2>&1 || true
-sync
-
-# Detach can lose a race with Finder still holding the volume; retry briefly.
-for _ in 1 2 3 4 5; do
-	if hdiutil detach "$DEV" -quiet >/dev/null 2>&1; then DEV=""; break; fi
+	# Give Finder a moment to flush .DS_Store, then verify it actually landed.
+	sync
 	sleep 1
-done
-if [ -n "$DEV" ]; then
-	hdiutil detach "$DEV" -quiet -force >/dev/null 2>&1 || true
-	DEV=""
+	if [ -f "$MOUNT/.DS_Store" ]; then
+		echo "  ✓ .DS_Store baked in ($(wc -c <"$MOUNT/.DS_Store" | tr -d ' ') bytes)"
+	elif [ "$STYLED" = "1" ]; then
+		echo "  ! no .DS_Store on the volume - the window settings may not stick" >&2
+	fi
+
+	chmod -Rf go-w "$MOUNT" >/dev/null 2>&1 || true
+	sync
+
+	# Detach can lose a race with Finder still holding the volume; retry briefly.
+	for _ in 1 2 3 4 5; do
+		if hdiutil detach "$DEV" -quiet >/dev/null 2>&1; then DEV=""; break; fi
+		sleep 1
+	done
+	if [ -n "$DEV" ]; then
+		hdiutil detach "$DEV" -quiet -force >/dev/null 2>&1 || true
+		DEV=""
+	fi
 fi
 
 echo "  ▶ compressing"
