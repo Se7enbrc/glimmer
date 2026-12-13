@@ -287,7 +287,7 @@ jobs:
             package_flags=(--disable-sandbox -Xswiftc -disable-sandbox)
           fi
           swift build "${package_flags[@]}" -Xswiftc -warnings-as-errors 2>&1 | tee build/logs/package-build.log
-          swift test "${package_flags[@]}" -Xswiftc -warnings-as-errors 2>&1 | tee build/logs/package-test.log
+          swift test "${package_flags[@]}" -Xswiftc -warnings-as-errors --filter EnginePackageTests 2>&1 | tee build/logs/package-test.log
 
       - name: Build engine for device and Simulator
         if: contains(fromJSON(needs.changes.outputs.tasks), 'package')

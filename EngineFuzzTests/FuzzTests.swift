@@ -37,7 +37,6 @@
 import Foundation
 import Testing
 import CryptoKit
-@testable import Glimmer
 
 // MARK: - Deterministic PRNG (inline SplitMix64)
 

@@ -7,6 +7,7 @@ included:
   - GlimmerUITests
   - JourneySupport
   - EnginePackageTests
+  - EngineFuzzTests
   - helper
   - LoginHelper
   # scripts/ is build-time tooling (icon generators, not product code) - not

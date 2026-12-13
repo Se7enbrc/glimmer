@@ -106,13 +106,7 @@ test:
 include scripts/mac-test-products.mk
 
 test-asan:
-	@scripts/generate-build-info.sh
-	xcodebuild test -project Glimmer.xcodeproj -scheme Glimmer -configuration Debug \
-	  -xcconfig $(STREAM_XCCONFIG) \
-	  CODE_SIGNING_ALLOWED=NO -derivedDataPath $(DERIVED) -destination 'platform=macOS' \
-	  -enableAddressSanitizer YES -only-testing:GlimmerTests/FuzzTests \
-	  -only-testing:GlimmerTests/StreamFuzzTests; \
-	  status=$$?; $(UNREGISTER_BUILDS); exit $$status
+	$(strip swift test $(if $(filter self-hosted,$(RUNNER_ENVIRONMENT)),--disable-sandbox -Xswiftc -disable-sandbox) --sanitize=address -Xswiftc -warnings-as-errors --filter 'FuzzTests|StreamFuzzTests')
 
 # Clean-room regions replayed against golden vectors from the last release; see scripts/differential/README.md.
 differential:
