@@ -30,12 +30,13 @@ BOOLEAN_ENTITLEMENTS = (*AUDIO_ENTITLEMENTS, TOPOLOGY_ENTITLEMENT, HARDENED_PROC
 DEBUG_ENTITLEMENTS = ("get-task-allow", "com.apple.security.get-task-allow")
 
 
-def decode_profile(path: Path) -> dict:
+def decode_profile(path: Path, keychain: Path | None = None) -> dict:
+    command = ["/usr/bin/security", "cms", "-D"]
+    if keychain is not None:
+        command.extend(["-k", str(keychain)])
+    command.extend(["-i", str(path)])
     try:
-        result = subprocess.run(
-            ["/usr/bin/security", "cms", "-D", "-i", str(path)],
-            check=True, capture_output=True, timeout=15,
-        )
+        result = subprocess.run(command, check=True, capture_output=True, timeout=15)
     except (OSError, subprocess.SubprocessError) as error:
         raise ValueError("Couldn't decode the profile. Supply an Apple-issued macOS Developer ID profile.") from error
     try:
@@ -149,7 +150,7 @@ def atomic_write(path: Path, data: bytes, mode: int) -> None:
             temporary.unlink(missing_ok=True)
 
 
-def prepare_app(profile_path: Path, app: Path, entitlements: Path, output: Path) -> None:
+def prepare_app(profile_path: Path, app: Path, entitlements: Path, output: Path, keychain: Path | None = None) -> None:
     if not profile_path.is_file():
         raise ValueError("Provisioning profile missing. Pass --profile with an approved macOS Developer ID profile.")
     info_path = app / "Contents" / "Info.plist"
@@ -162,7 +163,7 @@ def prepare_app(profile_path: Path, app: Path, entitlements: Path, output: Path)
         raise ValueError("The app has no valid bundle identifier. Rebuild the app before provisioning it.")
     requested = read_plist(entitlements, "the app entitlements")
     profile_data = profile_path.read_bytes()
-    profile = decode_profile(profile_path)
+    profile = decode_profile(profile_path, keychain=keychain)
     if profile_path.read_bytes() != profile_data:
         raise ValueError("The profile changed during validation. Retry with an unchanged profile file.")
     resolved = validate_profile(profile, bundle_id, requested)
@@ -178,9 +179,16 @@ def main() -> None:
     parser.add_argument("--app", required=True)
     parser.add_argument("--entitlements", required=True)
     parser.add_argument("--output-entitlements", required=True)
+    parser.add_argument("--keychain")
     args = parser.parse_args()
     try:
-        prepare_app(Path(args.profile), Path(args.app), Path(args.entitlements), Path(args.output_entitlements))
+        prepare_app(
+            Path(args.profile),
+            Path(args.app),
+            Path(args.entitlements),
+            Path(args.output_entitlements),
+            keychain=Path(args.keychain) if args.keychain else None,
+        )
     except ValueError as error:
         parser.exit(1, f"ERR: {error}\n")
     except OSError:

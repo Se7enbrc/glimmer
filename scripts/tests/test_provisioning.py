@@ -404,6 +404,15 @@ class ProvisioningFileTests(FixtureTestCase):
         self.assertEqual(stdout.getvalue(), "Provisioning profile validated and embedded.\n")
         self.assertTrue(self.embedded.exists())
 
+    def test_decode_profile_passes_explicit_keychain_to_security_cms(self):
+        keychain = self.profile.parent / "signing.keychain-db"
+        with patch("provisioning.subprocess.run", return_value=self.decode_result()) as run:
+            decode_profile(self.profile, keychain=keychain)
+        run.assert_called_once_with(
+            ["/usr/bin/security", "cms", "-D", "-k", str(keychain), "-i", str(self.profile)],
+            check=True, capture_output=True, timeout=15,
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

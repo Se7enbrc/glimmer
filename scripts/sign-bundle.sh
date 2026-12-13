@@ -24,10 +24,11 @@ PROFILE="${GLIMMER_PROVISIONING_PROFILE:?set the app Developer ID profile path}"
 DAEMON_PROFILE="${GLIMMER_HELPER_PROVISIONING_PROFILE:?set the helper Developer ID profile path}"
 RESOLVED=$(mktemp -d "${TMPDIR:-/tmp}/glimmer-sign.XXXXXX")
 trap 'rm -rf "$RESOLVED"' EXIT
+PROVISION_KEYCHAIN=(); [ -n "$KC" ] && PROVISION_KEYCHAIN=(--keychain "$KC")
 python3 scripts/provisioning.py --profile "$PROFILE" --app "$APP" \
-    --entitlements "$ENT" --output-entitlements "$RESOLVED/app.entitlements"
+    --entitlements "$ENT" --output-entitlements "$RESOLVED/app.entitlements" "${PROVISION_KEYCHAIN[@]}"
 python3 scripts/provisioning.py --profile "$DAEMON_PROFILE" --app "$DAEMON" \
-    --entitlements helper/Helper.entitlements --output-entitlements "$RESOLVED/helper.entitlements"
+    --entitlements helper/Helper.entitlements --output-entitlements "$RESOLVED/helper.entitlements" "${PROVISION_KEYCHAIN[@]}"
 
 # Re-sign preserving the target's OWN entitlements + identifier (for Sparkle's
 # nested code). Hardened runtime is set explicitly.
