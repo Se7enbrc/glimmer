@@ -27,6 +27,8 @@ on:
       attempt:
         type: string
     secrets:
+      GLIMMER_M4_ADMISSION:
+        required: false
       GLIMMER_RELEASE_APP_CLIENT_ID:
         required: false
       GLIMMER_RELEASE_APP_PRIVATE_KEY:
@@ -42,7 +44,15 @@ permissions:
 jobs:
   publish:
     environment: release
-    runs-on: macos-26
+    runs-on:
+      ${{ github.repository == 'Se7enbrc/glimmer' && github.event_name ==
+      'workflow_dispatch' &&
+      contains(fromJSON('["refs/heads/main","refs/heads/release-candidate"]'),
+      github.ref) &&
+      contains(fromJSON('["Se7enbrc","glimmer-ugfugl-io-release[bot]"]'),
+      github.actor) &&
+      contains(fromJSON('["Se7enbrc","glimmer-ugfugl-io-release[bot]"]'),
+      github.triggering_actor) && 'glimmer-native-m4' || 'macos-26' }}
     timeout-minutes: 20
     permissions:
       contents: read
@@ -60,6 +70,11 @@ jobs:
       ACTIONS_STEP_DEBUG: ${{ vars.ACTIONS_STEP_DEBUG }}
       ACTIONS_RUNNER_DEBUG: ${{ vars.ACTIONS_RUNNER_DEBUG }}
     steps:
+      - name: Verify M4 admission
+        if: runner.environment == 'self-hosted'
+        env:
+          GLIMMER_M4_ADMISSION: ${{ secrets.GLIMMER_M4_ADMISSION }}
+        run: /Library/GlimmerActions/accept-job.sh --require-proof
       - name: Check out trusted main tooling
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -155,7 +170,15 @@ jobs:
     needs: publish
     if: inputs.operation == 'promote'
     environment: release
-    runs-on: macos-26
+    runs-on:
+      ${{ github.repository == 'Se7enbrc/glimmer' && github.event_name ==
+      'workflow_dispatch' &&
+      contains(fromJSON('["refs/heads/main","refs/heads/release-candidate"]'),
+      github.ref) &&
+      contains(fromJSON('["Se7enbrc","glimmer-ugfugl-io-release[bot]"]'),
+      github.actor) &&
+      contains(fromJSON('["Se7enbrc","glimmer-ugfugl-io-release[bot]"]'),
+      github.triggering_actor) && 'glimmer-native-m4' || 'macos-26' }}
     timeout-minutes: 20
     permissions:
       contents: read
@@ -171,6 +194,11 @@ jobs:
       ACTIONS_STEP_DEBUG: ${{ vars.ACTIONS_STEP_DEBUG }}
       ACTIONS_RUNNER_DEBUG: ${{ vars.ACTIONS_RUNNER_DEBUG }}
     steps:
+      - name: Verify M4 admission
+        if: runner.environment == 'self-hosted'
+        env:
+          GLIMMER_M4_ADMISSION: ${{ secrets.GLIMMER_M4_ADMISSION }}
+        run: /Library/GlimmerActions/accept-job.sh --require-proof
       - name: Check out trusted main tooling
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

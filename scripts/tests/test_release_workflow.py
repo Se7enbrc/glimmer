@@ -20,10 +20,10 @@ class ReleaseWorkflowTests(FixtureTestCase):
         root = Path(__file__).resolve().parents[2] / ".github/workflows"
         called = (root / "release-publication.yml").read_text()
         caller = (root / "release.yml").read_text()
-        used = set(re.findall(r"secrets\.([A-Z_]+)", called))
-        declared = set(re.findall(r"^      ([A-Z_]+):\n        required: false$", called, re.M))
+        used = set(re.findall(r"secrets\.([A-Z0-9_]+)", called))
+        declared = set(re.findall(r"^      ([A-Z0-9_]+):\n        required: false$", called, re.M))
         call = re.split(r"\n  [a-z][a-z_-]*:\n", caller.split("uses: ./.github/workflows/release-publication.yml", 1)[1])[0]
-        passed = set(re.findall(r"^      ([A-Z_]+):\s+\$\{\{ secrets\.([A-Z_]+) \}\}$", call, re.M))
+        passed = set(re.findall(r"^      ([A-Z0-9_]+):\s+\$\{\{ secrets\.([A-Z0-9_]+) \}\}$", call, re.M))
         self.assertTrue(used)
         self.assertEqual(used, declared)
         self.assertEqual({name for name, _ in passed}, used)
@@ -39,15 +39,22 @@ class ReleaseWorkflowTests(FixtureTestCase):
                 end = next_job if next_job != -1 else workflow.index("\n  build:", start)
                 job = workflow[start:end]
                 required = ["ref: ${{ github.sha }}", "EXPECTED_SHA: ${{ inputs.expected_sha }}",
-                            "record: ${{ steps.verify.outputs.record }}",
-                            f"runs-on: {'ubuntu-24.04' if part != 'asan' else 'macos-26'}"]
+                            "record: ${{ steps.verify.outputs.record }}"]
+                admission = "          GLIMMER_M4_ADMISSION: ${{ secrets.GLIMMER_M4_ADMISSION }}"
                 if part == "asan":
-                    required += ["DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer",
+                    required += ["'glimmer-native-m4' || 'macos-26'",
+                                 admission + "\n        run: /Library/GlimmerActions/accept-job.sh --require-proof",
+                                 "DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer",
                                  "SWIFT_TREAT_WARNINGS_AS_ERRORS = YES", "GCC_TREAT_WARNINGS_AS_ERRORS = YES"]
+                else:
+                    required.append("runs-on: ubuntu-24.04")
                 for value in required:
                     self.assertIn(value, job)
+                checked = job.replace(admission, "", 1) if part == "asan" else job
                 for forbidden in ("needs:", "environment:", "secrets.", "id-token:", "attestations:"):
-                    self.assertNotIn(forbidden, job)
+                    self.assertNotIn(forbidden, checked)
+                if part == "asan":
+                    self.assertLess(job.index("--require-proof"), job.index("actions/checkout@"))
                 self.assertLess(job.index("scripts/ci-release.sh checks"), job.index(f"ci-release.sh verify-{part}"))
 
     def test_build_requires_every_job_and_only_uses_runner_admission(self):
@@ -77,8 +84,12 @@ class ReleaseWorkflowTests(FixtureTestCase):
         self.assertLess(sign.index("ci-release.sh package"), sign.index("- name: Attest final release assets"))
         self.assertLess(sign.index("- name: Attest final release assets"), sign.index("release_publication.py persist"))
         validation = workflow.split("\n  validate:\n")[1].split("\n  publication:")[0]
+        admission = "          GLIMMER_M4_ADMISSION: ${{ secrets.GLIMMER_M4_ADMISSION }}"
+        self.assertIn("'glimmer-native-m4' || 'macos-26'", validation)
+        self.assertIn(admission + "\n        run: /Library/GlimmerActions/accept-job.sh --require-proof", validation)
+        self.assertLess(validation.index("--require-proof"), validation.index("actions/checkout@"))
         self.assertNotIn("environment:", validation)
-        self.assertNotIn("secrets.", validation)
+        self.assertNotIn("secrets.", validation.replace(admission, "", 1))
         self.assertNotIn("id-token:", validation)
         self.assertIn('release_publication.py validate "$RUNNER_TEMP/signed"', validation)
 
