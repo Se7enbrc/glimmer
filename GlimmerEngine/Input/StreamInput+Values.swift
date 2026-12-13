@@ -110,7 +110,7 @@ public struct ControllerRegistration: Sendable, Hashable {
 }
 
 public struct ControllerDescriptor: Sendable, Equatable {
-    public enum Kind: UInt8, Sendable { case unknown = 0, xbox = 1, playStation = 2, nintendo = 3 }
+    public enum Kind: UInt8, Sendable { case unknown = 0, xbox = 1, playStation = 2, nintendo = 3, steam = 4 }
     public struct Capabilities: OptionSet, Sendable, Hashable {
         public let rawValue: UInt16
         public init(rawValue: UInt16) { self.rawValue = rawValue }
@@ -122,6 +122,8 @@ public struct ControllerDescriptor: Sendable, Equatable {
         public static let gyroscope = Self(rawValue: 0x20)
         public static let battery = Self(rawValue: 0x40)
         public static let rgbLED = Self(rawValue: 0x80)
+        public static let dualTouchpad = Self(rawValue: 0x100)
+        public static let haptics = Self(rawValue: 0x200)
     }
     public var kind: Kind
     public var supportedButtons: ControllerButtons
