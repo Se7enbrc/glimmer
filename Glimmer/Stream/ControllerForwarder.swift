@@ -72,6 +72,7 @@ extension InputForwarder {
     func setupGamepadObservers() {
         dualSenseRouting.syncControllers()
         setupHIDGamepads()
+        setupSteamTriton()
         // Notification (and the GCController it carries) are non-Sendable,
         // so we cannot capture them across a MainActor hop directly. The
         // closures we hand to NotificationCenter are `@Sendable`, and the
@@ -143,6 +144,11 @@ extension InputForwarder {
     }
 
     func attach(gamepad: GCController) {
+        if SteamTritonManager.shared.ownsGameController(gamepad) {
+            Diag.notice("Skipping GameController attach for Steam Triton (\(gamepad.vendorName ?? "Steam"))",
+                        "Controller")
+            return
+        }
         dualSenseRouting.syncControllers()
         // Lowest free slot 0..15, Sunshine's 16-pad limit (MAX_GAMEPADS). A 17th pad is REFUSED: slot 0 would
         // double-map it, two handlers interleaving full states into one controllerNumber and a haptics
@@ -349,6 +355,7 @@ extension InputForwarder {
         removeGamepadObservers()
         resetControllerMouse()
         releaseHIDControllers()
+        releaseSteamTriton()
         for state in attachedControllers.values {
             if let controller = state.controller { inputCore.removeController(id: ObjectIdentifier(controller)) }
             state.controller?.extendedGamepad?.valueChangedHandler = nil
@@ -402,12 +409,14 @@ extension InputForwarder {
         var current: [UInt8: ControllerArrival] = [:]
         for state in attachedControllers.values { current[state.slot] = state.arrival }
         for state in attachedHIDControllers.values { current[state.slot] = state.arrival }
+        for state in attachedTritonControllers.values { current[state.slot] = state.arrival }
         for slot in Self.staleControllerSlots(announced: announcedControllers, current: current) {
             sendControllerRemoval(slot: slot)
             announcedControllers[slot] = nil
         }
         for state in attachedControllers.values { sendArrival(slot: state.slot, state.arrival) }
         for state in attachedHIDControllers.values { sendArrival(slot: state.slot, state.arrival) }
+        for state in attachedTritonControllers.values { sendArrival(slot: state.slot, state.arrival) }
         resyncControllers()
     }
 
@@ -553,6 +562,7 @@ extension InputForwarder {
             sendGamepadUpdate(pad: pad, slot: state.slot)
         }
         for state in attachedHIDControllers.values { pushHID(state.device) }
+        for state in attachedTritonControllers.values { pushSteamTriton(state.device) }
     }
 
     // (matchesControllerQuitChord and the shared heldControllerButtons reader

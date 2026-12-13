@@ -23,6 +23,9 @@ extension InputForwarder {
             ControllerMotion.shared.setInputEnabled(
                 forwardsControllerEvents && controllerMouseStates[state.slot]?.isMouse != true, slot: state.slot)
         }
+        for state in attachedTritonControllers.values {
+            ControllerMotion.shared.setInputEnabled(forwardsControllerEvents, slot: state.slot)
+        }
     }
 
     // MARK: - Per-frame state push
@@ -130,6 +133,7 @@ extension InputForwarder {
             ControllerMotion.shared.setInputEnabled(false, slot: state.slot)
         }
         let slots = Set(attachedControllers.values.map(\.slot) + attachedHIDControllers.values.map(\.slot)
+            + attachedTritonControllers.values.map(\.slot)
             + Array(controllerButtons.keys))
         for slot in slots.sorted()
             where (controllerButtons[slot] ?? 0) != 0 || releases.held.contains(.controller(slot)) {
