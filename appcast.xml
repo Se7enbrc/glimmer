@@ -6,6 +6,18 @@
     <description>Glimmer auto-update feed</description>
     <language>en</language>
     <item>
+      <title>2026.12.2 (RC 5)</title>
+      <description><![CDATA[
+<ul><li>Fix stream window reveal and full-screen presentation-options restore races when switching between full screen and the mini-player.</li><li>Fix video decoder teardown, frame pacing cadence, audio cushion memory persistence, and reconnect input rebinding edge cases.</li><li>Fix controller battery failure logging across consecutive streams and guard Mac input-thread timing setup.</li></ul>
+]]></description>
+      <pubDate>Sun, 13 Dec 2026 19:38:08 GMT</pubDate>
+      <sparkle:version>20261054</sparkle:version>
+      <sparkle:shortVersionString>2026.12.2</sparkle:shortVersionString>
+      <sparkle:channel>rc</sparkle:channel>
+      <sparkle:minimumSystemVersion>15.7</sparkle:minimumSystemVersion>
+      <enclosure url="https://github.com/Se7enbrc/glimmer/releases/download/2026.12.2-rc.5/Glimmer-2026.12.2.zip" type="application/octet-stream" sparkle:edSignature="nYi7B53u8JJ9Cldg3uRB6usvhlzFUOtpH5AGmR5igtSOiDPToygAF5cHtrwLM/xN8Sjy+82l/LJpoOYqT5pgDg==" length="8444462" />
+    </item>
+    <item>
       <title>2026.12.2 (RC 1)</title>
       <description><![CDATA[
 <ul><li>Fix stream window reveal and full-screen presentation-options restore races when switching between full screen and the mini-player.</li><li>Fix video decoder teardown, frame pacing cadence, audio cushion memory persistence, and reconnect input rebinding edge cases.</li><li>Fix controller battery failure logging across consecutive streams and guard Mac input-thread timing setup.</li></ul>
