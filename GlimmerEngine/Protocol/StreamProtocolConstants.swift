@@ -133,14 +133,23 @@ package enum StreamProtocol {
     package static let PADDLE4_FLAG: Int32 = 0x08_0000
     package static let TOUCHPAD_FLAG: Int32 = 0x10_0000
     package static let MISC_FLAG: Int32 = 0x20_0000
+    package static let STEAM_LEFT_TOUCHPAD_FLAG: Int32 = TOUCHPAD_FLAG
+    package static let STEAM_RIGHT_TOUCHPAD_FLAG: Int32 = 0x40_0000
+    package static let STEAM_LEFT_TRIGGER_CLICK_FLAG: Int32 = 0x80_0000
+    package static let STEAM_RIGHT_TRIGGER_CLICK_FLAG: Int32 = 0x0100_0000
+    package static let STEAM_LEFT_STICK_TOUCH_FLAG: Int32 = 0x0200_0000
+    package static let STEAM_RIGHT_STICK_TOUCH_FLAG: Int32 = 0x0400_0000
+    package static let STEAM_LEFT_GRIP_TOUCH_FLAG: Int32 = 0x0800_0000
+    package static let STEAM_RIGHT_GRIP_TOUCH_FLAG: Int32 = 0x1000_0000
 
-    // MARK: Controller type (Limelight.h:772-775)
+    // MARK: Controller type (Limelight.h:823-827)
     package static let LI_CTYPE_UNKNOWN: Int32 = 0x00
     package static let LI_CTYPE_XBOX: Int32 = 0x01
     package static let LI_CTYPE_PS: Int32 = 0x02
     package static let LI_CTYPE_NINTENDO: Int32 = 0x03
+    package static let LI_CTYPE_STEAM: Int32 = 0x04
 
-    // MARK: Controller capabilities (Limelight.h:776-784)
+    // MARK: Controller capabilities (Limelight.h:828-837)
     package static let LI_CCAP_ANALOG_TRIGGERS: Int32 = 0x01
     package static let LI_CCAP_RUMBLE: Int32 = 0x02
     package static let LI_CCAP_TRIGGER_RUMBLE: Int32 = 0x04
@@ -150,6 +159,7 @@ package enum StreamProtocol {
     package static let LI_CCAP_BATTERY_STATE: Int32 = 0x40
     package static let LI_CCAP_RGB_LED: Int32 = 0x80
     package static let LI_CCAP_DUAL_TOUCHPAD: Int32 = 0x100
+    package static let LI_CCAP_HAPTICS: Int32 = 0x200
 
     // MARK: Controller motion types (Limelight.h, LiSendControllerMotionEvent)
 
