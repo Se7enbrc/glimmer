@@ -120,6 +120,10 @@ extension InputForwarder {
             armQuitChordDwell(pad: pad, slot: slot, edge: edge)
         } else if let hid = attachedHIDControllers.values.first(where: { $0.slot == slot })?.device {
             armQuitChordDwell(slot: slot, edge: edge) { [weak hid] in hid?.state }
+        } else if let triton = attachedTritonControllers.values.first(where: { $0.slot == slot })?.device {
+            armQuitChordDwell(slot: slot, edge: edge) { [weak triton] in
+                triton?.state.map { ($0.buttons, $0.analog) }
+            }
         } else { armQuitChordDwell(slot: slot, edge: edge) { [inputCore] in inputCore.state(slot: slot) } }
     }
 }

@@ -114,10 +114,14 @@ extension InputCore {
     }
 
     package func receiveHID(slot: UInt8, token: UUID, buttons: Int32, analog: GamepadAnalog, capturedAt: TimeInterval,
-                            extras: SIMD2<UInt64> = .zero) {
+                            extras: SIMD2<UInt64> = .zero,
+                            dualTouchpad: (left: DualTouchpadContact, right: DualTouchpadContact)? = nil) {
         withLock {
             guard hidRegistrations[slot] == token, capturedAt >= snapshot.acceptEventsAfter else { return }
             receive(slot: slot, buttons: buttons, analog: analog, capturedAt: capturedAt, extras: extras)
+            if let dualTouchpad {
+                forwardDualTouchpadLocked(slot: slot, left: dualTouchpad.left, right: dualTouchpad.right)
+            }
             retainMouseTiming(slot: slot)
         }
     }

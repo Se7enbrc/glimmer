@@ -15,8 +15,11 @@ final class SteamTritonDevice: @unchecked Sendable {
     let name: String
     let isDongle: Bool
 
+    private static let reportBufferCapacity = 64
     private let lock = NSLock()
-    private var reportBuffer = [UInt8](repeating: 0, count: 64)
+    /// Stable heap buffer owned for the device's lifetime so `IOHIDDeviceRegisterInputReportCallback`
+    /// never holds a pointer that escapes a Swift array closure.
+    private let reportBuffer = UnsafeMutablePointer<UInt8>.allocate(capacity: 64)
     private var opened = false
     private var connected = false
     private var sensorsEnabled = false
@@ -39,6 +42,10 @@ final class SteamTritonDevice: @unchecked Sendable {
         self.isDongle = SteamTritonProtocol.isDongle(productID: productID)
         // Wired / BLE devices are connected as soon as the HID device appears; dongles wait for wireless state.
         self.connected = !isDongle
+    }
+
+    deinit {
+        reportBuffer.deallocate()
     }
 
     var isConnected: Bool { lock.withLock { connected } }
@@ -92,21 +99,21 @@ final class SteamTritonDevice: @unchecked Sendable {
             guard let ptr = UnsafeRawPointer(bitPattern: address) else { return }
             let me = Unmanaged<SteamTritonDevice>.fromOpaque(ptr).takeUnretainedValue()
             let rc = IOHIDDeviceOpen(me.device, IOOptionBits(kIOHIDOptionsTypeNone))
-            if rc != kIOReturnSuccess {
+            guard rc == kIOReturnSuccess else {
+                me.lock.withLock { me.opened = false }
                 Diag.notice("Steam Triton HID open failed (\(rc)) for \(me.name)", "Controller")
+                return
             }
             IOHIDDeviceScheduleWithRunLoop(me.device, CFRunLoopGetCurrent(), CFRunLoopMode.commonModes.rawValue)
-            me.reportBuffer.withUnsafeMutableBufferPointer { buf in
-                guard let base = buf.baseAddress else { return }
-                IOHIDDeviceRegisterInputReportCallback(
-                    me.device, base, buf.count, Self.inputReportCallback,
-                    Unmanaged.passUnretained(me).toOpaque()
-                )
-            }
+            IOHIDDeviceRegisterInputReportCallback(
+                me.device, me.reportBuffer, Self.reportBufferCapacity, Self.inputReportCallback,
+                Unmanaged.passUnretained(me).toOpaque()
+            )
             if me.isConnected {
                 me.sendMaintenance(lizardModeEnabled: false)
             }
         }
+        guard lock.withLock({ opened }) else { return }
         startMaintenanceTimer()
     }
 
@@ -130,7 +137,7 @@ final class SteamTritonDevice: @unchecked Sendable {
             let me = Unmanaged<SteamTritonDevice>.fromOpaque(ptr).takeUnretainedValue()
             me.sendRumble(low: 0, high: 0)
             me.sendMaintenance(lizardModeEnabled: true)
-            IOHIDDeviceRegisterInputReportCallback(me.device, &me.reportBuffer, 0, nil, nil)
+            IOHIDDeviceRegisterInputReportCallback(me.device, me.reportBuffer, 0, nil, nil)
             IOHIDDeviceUnscheduleFromRunLoop(me.device, CFRunLoopGetCurrent(), CFRunLoopMode.commonModes.rawValue)
             IOHIDDeviceClose(me.device, IOOptionBits(kIOHIDOptionsTypeNone))
         }
