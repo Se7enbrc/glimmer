@@ -106,7 +106,7 @@ test:
 include scripts/mac-test-products.mk
 
 test-asan:
-	swift test --sanitize=address -Xswiftc -warnings-as-errors --filter 'FuzzTests|StreamFuzzTests'
+	$(strip swift test $(if $(filter self-hosted,$(RUNNER_ENVIRONMENT)),--disable-sandbox -Xswiftc -disable-sandbox) --sanitize=address -Xswiftc -warnings-as-errors --filter 'FuzzTests|StreamFuzzTests')
 
 # Clean-room regions replayed against golden vectors from the last release; see scripts/differential/README.md.
 differential:

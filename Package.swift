@@ -10,7 +10,8 @@ let package = Package(
     products: [.library(name: "GlimmerEngine", targets: ["GlimmerEngine"])],
     targets: [
         .target(name: "GlimmerEngine", path: "GlimmerEngine"),
-        .testTarget(name: "EnginePackageTests", dependencies: ["GlimmerEngine"], path: "EnginePackageTests")
+        .testTarget(name: "EnginePackageTests", dependencies: ["GlimmerEngine"], path: "EnginePackageTests"),
+        .testTarget(name: "EngineFuzzTests", dependencies: ["GlimmerEngine"], path: "EngineFuzzTests")
     ],
     swiftLanguageModes: [.v6]
 )
