@@ -214,4 +214,9 @@ extension NativeConnectionEvents {
         guard isCurrent else { return }
         feedback.adaptive(controller, eventFlags, typeLeft, typeRight, left, right)
     }
+
+    package func setControllerHaptics(controller: UInt16, effect: ControllerHapticEffect) {
+        guard isCurrent else { return }
+        feedback.haptics(controller, effect)
+    }
 }

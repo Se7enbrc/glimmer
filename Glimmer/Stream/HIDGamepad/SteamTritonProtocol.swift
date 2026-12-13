@@ -38,6 +38,11 @@ enum SteamTritonProtocol {
 
     static let rumbleOutputReportID: UInt8 = 0x80
     static let rumbleOutputReportLength = 10
+    static let hapticPulseOutputReportID: UInt8 = 0x81
+    static let hapticCommandOutputReportID: UInt8 = 0x82
+    static let hapticToneOutputReportID: UInt8 = 0x83
+    static let hapticLogSweepOutputReportID: UInt8 = 0x84
+    static let hapticScriptOutputReportID: UInt8 = 0x85
 
     /// Hardware wireless status values (`ETritonWirelessState`).
     static let wirelessDisconnected: UInt8 = 1
@@ -130,6 +135,7 @@ enum SteamTritonProtocol {
             | StreamProtocol.LI_CCAP_RUMBLE
             | StreamProtocol.LI_CCAP_TOUCHPAD
             | StreamProtocol.LI_CCAP_DUAL_TOUCHPAD
+            | StreamProtocol.LI_CCAP_HAPTICS
             | StreamProtocol.LI_CCAP_ACCEL
             | StreamProtocol.LI_CCAP_GYRO
             | StreamProtocol.LI_CCAP_BATTERY_STATE)
@@ -238,6 +244,53 @@ enum SteamTritonProtocol {
         bytes[7] = UInt8(highFrequency & 0xFF)
         bytes[8] = UInt8((highFrequency >> 8) & 0xFF)
         return bytes
+    }
+
+    /// Encodes a Sunshine `LI_CONTROLLER_HAPTIC_EFFECT` (0x5505) into its Triton HID output report
+    /// (`0x81` pulse, `0x82` command, `0x83` LFO tone, `0x84` log sweep, `0x85` script).
+    static func hapticOutputReport(for effect: ControllerHapticEffect) -> [UInt8]? {
+        switch effect.kind {
+        case StreamProtocol.LI_HAPTIC_EFFECT_PULSE:
+            let durationUs = clampUInt16(effect.durationUs > 0 ? UInt32(effect.durationUs) : 0)
+            let intervalUs = clampUInt16(effect.intervalUs)
+            return [
+                hapticPulseOutputReportID, effect.target,
+                UInt8(durationUs & 0xFF), UInt8(durationUs >> 8),
+                UInt8(intervalUs & 0xFF), UInt8(intervalUs >> 8),
+                UInt8(effect.repeatCount & 0xFF), UInt8(effect.repeatCount >> 8)
+            ]
+        case StreamProtocol.LI_HAPTIC_EFFECT_OFF,
+             StreamProtocol.LI_HAPTIC_EFFECT_TICK,
+             StreamProtocol.LI_HAPTIC_EFFECT_CLICK,
+             StreamProtocol.LI_HAPTIC_EFFECT_RUMBLE,
+             StreamProtocol.LI_HAPTIC_EFFECT_NOISE:
+            return [hapticCommandOutputReportID, effect.target, effect.kind, UInt8(bitPattern: effect.gainDb)]
+        case StreamProtocol.LI_HAPTIC_EFFECT_TONE:
+            let durationMs = clampUInt16(effect.durationUs > 0 ? UInt32(effect.durationUs / 1000) : 0)
+            return [
+                hapticToneOutputReportID, effect.target, UInt8(bitPattern: effect.gainDb),
+                UInt8(effect.frequencyHz & 0xFF), UInt8(effect.frequencyHz >> 8),
+                UInt8(durationMs & 0xFF), UInt8(durationMs >> 8),
+                UInt8(effect.lfoFrequencyHz & 0xFF), UInt8(effect.lfoFrequencyHz >> 8),
+                effect.lfoDepthPercent
+            ]
+        case StreamProtocol.LI_HAPTIC_EFFECT_LOGARITHMIC_SWEEP:
+            let durationMs = clampUInt16(effect.durationUs > 0 ? UInt32(effect.durationUs / 1000) : 0)
+            return [
+                hapticLogSweepOutputReportID, effect.target, UInt8(bitPattern: effect.gainDb),
+                UInt8(durationMs & 0xFF), UInt8(durationMs >> 8),
+                UInt8(effect.startFrequencyHz & 0xFF), UInt8(effect.startFrequencyHz >> 8),
+                UInt8(effect.endFrequencyHz & 0xFF), UInt8(effect.endFrequencyHz >> 8)
+            ]
+        case StreamProtocol.LI_HAPTIC_EFFECT_SCRIPT:
+            return [hapticScriptOutputReportID, effect.target, effect.scriptId, UInt8(bitPattern: effect.gainDb)]
+        default:
+            return nil
+        }
+    }
+
+    private static func clampUInt16(_ value: UInt32) -> UInt16 {
+        UInt16(min(value, UInt32(UInt16.max)))
     }
 
     // MARK: - Private decoders

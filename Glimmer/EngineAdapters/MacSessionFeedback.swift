@@ -25,6 +25,7 @@ extension SessionFeedback {
             DualSenseHID.shared.setAdaptiveTriggers(device: device, eventFlags: flags,
                 typeLeft: typeLeft, typeRight: typeRight, left: left, right: right)
         }
+        result.haptics = { SteamTritonManager.sendHapticEffect(slot: $0, effect: $1) }
         return result
     }
 }

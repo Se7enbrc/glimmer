@@ -163,6 +163,12 @@ final class SteamTritonDevice: @unchecked Sendable {
         setRumble(low: 0, high: 0)
     }
 
+    func sendHapticEffect(_ effect: ControllerHapticEffect) {
+        guard lock.withLock({ opened && connected }),
+              let report = SteamTritonProtocol.hapticOutputReport(for: effect) else { return }
+        sendOutputReportAsync(report)
+    }
+
     private func setSensorsEnabled(_ enabled: Bool) {
         let shouldSend = lock.withLock { () -> Bool in
             guard sensorsEnabled != enabled else { return false }
@@ -315,17 +321,25 @@ final class SteamTritonDevice: @unchecked Sendable {
     }
 
     private func sendRumbleAsync(low: UInt16, high: UInt16) {
+        sendOutputReportAsync(SteamTritonProtocol.rumbleOutputReport(lowFrequency: low, highFrequency: high))
+    }
+
+    private func sendOutputReportAsync(_ report: [UInt8]) {
         let address = UInt(bitPattern: Unmanaged.passRetained(self).toOpaque())
         HIDInputThread.shared.perform {
             guard let ptr = UnsafeRawPointer(bitPattern: address) else { return }
             let me = Unmanaged<SteamTritonDevice>.fromOpaque(ptr).takeRetainedValue()
             guard me.lock.withLock({ me.opened }) else { return }
-            me.sendRumble(low: low, high: high)
+            me.sendOutputReport(report)
         }
     }
 
     private func sendRumble(low: UInt16, high: UInt16) {
-        let report = SteamTritonProtocol.rumbleOutputReport(lowFrequency: low, highFrequency: high)
+        sendOutputReport(SteamTritonProtocol.rumbleOutputReport(lowFrequency: low, highFrequency: high))
+    }
+
+    private func sendOutputReport(_ report: [UInt8]) {
+        guard report.count > 1 else { return }
         let reportID = CFIndex(report[0])
         report.withUnsafeBufferPointer { buf in
             guard let base = buf.baseAddress else { return }

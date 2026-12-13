@@ -16,6 +16,8 @@ final class SteamTritonManager {
     private var clients = 0
     private(set) var devices: [UInt64: SteamTritonDevice] = [:]
     private var slots: [UInt8: SteamTritonDevice] = [:]
+    nonisolated private static let hapticLock = NSLock()
+    nonisolated(unsafe) private static var hapticSlots: [UInt8: SteamTritonDevice] = [:]
     private var slotAssignedAt: [UInt8: UInt64] = [:]
     private var pendingRumble: [UInt8: (low: UInt16, high: UInt16)] = [:]
     private var rumbleFlushScheduled = false
@@ -62,14 +64,23 @@ final class SteamTritonManager {
 
     func register(slot: UInt8, device: SteamTritonDevice) {
         slots[slot] = device
+        Self.hapticLock.withLock { Self.hapticSlots[slot] = device }
         slotAssignedAt[slot] = DispatchTime.now().uptimeNanoseconds
         pendingRumble[slot] = nil
     }
 
     func unregister(slot: UInt8) {
         slots.removeValue(forKey: slot)?.stopRumble()
+        Self.hapticLock.withLock { _ = Self.hapticSlots.removeValue(forKey: slot) }
         slotAssignedAt[slot] = nil
         pendingRumble[slot] = nil
+    }
+
+    /// Routes host addressable haptics (0x5505) straight to the bound Triton device off-main.
+    nonisolated static func sendHapticEffect(slot: UInt16, effect: ControllerHapticEffect) {
+        guard slot < 16 else { return }
+        let device = hapticLock.withLock { hapticSlots[UInt8(slot)] }
+        device?.sendHapticEffect(effect)
     }
 
     func enqueueRumble(_ values: [UInt8: (low: UInt16, high: UInt16)], submittedAt: [UInt8: UInt64]) {

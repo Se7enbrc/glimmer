@@ -239,6 +239,8 @@ package protocol ConnectionEvents: AnyObject, Sendable {
     /// Host player indicator LEDs (SET_PLAYER_LEDS 0x5504; Sunshine 2026.906+).
     /// `solid`/`flashing` are four-bit player masks. Same witness-table reason as rumble.
     func setPlayerLEDs(controller: UInt16, solid: UInt8, flashing: UInt8)
+    /// Host addressable controller haptic effect (SET_CONTROLLER_HAPTICS 0x5505; Sunshine extension).
+    func setControllerHaptics(controller: UInt16, effect: ControllerHapticEffect)
 }
 
 extension ConnectionEvents {
@@ -260,6 +262,7 @@ extension ConnectionEvents {
         right: [UInt8]
     ) {}
     package func setPlayerLEDs(controller: UInt16, solid: UInt8, flashing: UInt8) {}
+    package func setControllerHaptics(controller: UInt16, effect: ControllerHapticEffect) {}
     // Future controller-feedback slots; NULL today, no-op for parity.
     package func logMessage(_ message: String) {}
 }
