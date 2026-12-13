@@ -109,6 +109,10 @@ package enum CtrlV2 {
     /// Set player indicator LEDs - Sunshine 2026.906+ extension (IDX_SET_PLAYER_LEDS):
     /// [u16 LE controllerNumber][u8 solid mask][u8 flashing mask], four bits each.
     package static let setPlayerLeds: UInt16 = 0x5504
+    /// Addressable controller haptics (PTYPE_SET_CONTROLLER_HAPTICS; Sunshine extension,
+    /// enabled by LI_CCAP_HAPTICS): 27-byte little-endian payload carrying controllerNumber
+    /// and LI_CONTROLLER_HAPTIC_EFFECT.
+    package static let setControllerHaptics: UInt16 = 0x5505
     package static let hdrInfo: UInt16 = 0x010e              // HDR mode
     /// Input data - packetTypesGen7Enc[IDX_INPUT_DATA] (ControlStream.c:209).
     /// Carries the NV_INPUT_HEADER+body that InputEncoder builds.

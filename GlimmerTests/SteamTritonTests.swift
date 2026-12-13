@@ -27,6 +27,7 @@ struct SteamTritonTests {
         let arrival = SteamTritonProtocol.arrival
         #expect(arrival.type == UInt8(StreamProtocol.LI_CTYPE_STEAM))
         #expect((arrival.caps & UInt16(StreamProtocol.LI_CCAP_DUAL_TOUCHPAD)) != 0)
+        #expect((arrival.caps & UInt16(StreamProtocol.LI_CCAP_HAPTICS)) != 0)
         #expect((arrival.caps & UInt16(StreamProtocol.LI_CCAP_TOUCHPAD)) != 0)
         #expect((arrival.caps & UInt16(StreamProtocol.LI_CCAP_ACCEL)) != 0)
         #expect((arrival.caps & UInt16(StreamProtocol.LI_CCAP_GYRO)) != 0)
@@ -142,6 +143,46 @@ struct SteamTritonTests {
         #expect(rumble[0] == 0x80)
         #expect(rumble[4] == 0x34 && rumble[5] == 0x12)
         #expect(rumble[7] == 0x78 && rumble[8] == 0x56)
+    }
+
+    @Test("Encodes addressable Triton haptic output reports (0x81..0x85)")
+    func encodeHapticOutputReports() {
+        let pulse = SteamTritonProtocol.hapticOutputReport(for: ControllerHapticEffect(
+            target: StreamProtocol.LI_HAPTIC_TARGET_RIGHT,
+            kind: StreamProtocol.LI_HAPTIC_EFFECT_PULSE,
+            durationUs: 100_000, intervalUs: 500, repeatCount: 3
+        ))
+        #expect(pulse == [0x81, 0x02, 0xFF, 0xFF, 0xF4, 0x01, 0x03, 0x00])
+
+        let tick = SteamTritonProtocol.hapticOutputReport(for: ControllerHapticEffect(
+            target: StreamProtocol.LI_HAPTIC_TARGET_LEFT,
+            kind: StreamProtocol.LI_HAPTIC_EFFECT_TICK,
+            gainDb: -6
+        ))
+        #expect(tick == [0x82, 0x01, 0x01, UInt8(bitPattern: Int8(-6))])
+
+        let tone = SteamTritonProtocol.hapticOutputReport(for: ControllerHapticEffect(
+            target: StreamProtocol.LI_HAPTIC_TARGET_BOTH,
+            kind: StreamProtocol.LI_HAPTIC_EFFECT_TONE,
+            gainDb: -3, frequencyHz: 240, durationUs: 50_000, lfoFrequencyHz: 12, lfoDepthPercent: 50
+        ))
+        #expect(tone == [0x83, 0x03, UInt8(bitPattern: Int8(-3)), 0xF0, 0x00, 0x32, 0x00, 0x0C, 0x00, 50])
+
+        let sweep = SteamTritonProtocol.hapticOutputReport(for: ControllerHapticEffect(
+            target: StreamProtocol.LI_HAPTIC_TARGET_RIGHT,
+            kind: StreamProtocol.LI_HAPTIC_EFFECT_LOGARITHMIC_SWEEP,
+            gainDb: 0, durationUs: 120_000, startFrequencyHz: 80, endFrequencyHz: 320
+        ))
+        #expect(sweep == [0x84, 0x02, 0x00, 0x78, 0x00, 0x50, 0x00, 0x40, 0x01])
+
+        let script = SteamTritonProtocol.hapticOutputReport(for: ControllerHapticEffect(
+            target: StreamProtocol.LI_HAPTIC_TARGET_LEFT,
+            kind: StreamProtocol.LI_HAPTIC_EFFECT_SCRIPT,
+            gainDb: -2, scriptId: 7
+        ))
+        #expect(script == [0x85, 0x01, 0x07, UInt8(bitPattern: Int8(-2))])
+
+        #expect(SteamTritonProtocol.hapticOutputReport(for: ControllerHapticEffect(target: 1, kind: 0xFF)) == nil)
     }
 
     private func writeU16LE(_ buf: inout [UInt8], _ offset: Int, _ value: UInt16) {

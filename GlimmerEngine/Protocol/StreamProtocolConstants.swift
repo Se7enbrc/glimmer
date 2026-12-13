@@ -161,6 +161,22 @@ package enum StreamProtocol {
     package static let LI_CCAP_DUAL_TOUCHPAD: Int32 = 0x100
     package static let LI_CCAP_HAPTICS: Int32 = 0x200
 
+    // MARK: Addressable controller haptics (Limelight.h, PTYPE_SET_CONTROLLER_HAPTICS 0x5505)
+    package static let LI_HAPTIC_TARGET_NONE: UInt8 = 0x00
+    package static let LI_HAPTIC_TARGET_LEFT: UInt8 = 0x01
+    package static let LI_HAPTIC_TARGET_RIGHT: UInt8 = 0x02
+    package static let LI_HAPTIC_TARGET_BOTH: UInt8 = 0x03
+
+    package static let LI_HAPTIC_EFFECT_OFF: UInt8 = 0x00
+    package static let LI_HAPTIC_EFFECT_TICK: UInt8 = 0x01
+    package static let LI_HAPTIC_EFFECT_CLICK: UInt8 = 0x02
+    package static let LI_HAPTIC_EFFECT_TONE: UInt8 = 0x03
+    package static let LI_HAPTIC_EFFECT_RUMBLE: UInt8 = 0x04
+    package static let LI_HAPTIC_EFFECT_NOISE: UInt8 = 0x05
+    package static let LI_HAPTIC_EFFECT_SCRIPT: UInt8 = 0x06
+    package static let LI_HAPTIC_EFFECT_LOGARITHMIC_SWEEP: UInt8 = 0x07
+    package static let LI_HAPTIC_EFFECT_PULSE: UInt8 = 0x08
+
     // MARK: Controller motion types (Limelight.h, LiSendControllerMotionEvent)
 
     // Units are part of the wire contract: ACCEL reports m/s^2 INCLUSIVE of
@@ -221,5 +237,52 @@ package enum StreamStageNames {
         let i = Int(stage)
         if i >= 0 && i < table.count { return table[i] }
         return "Stage \(stage)"
+    }
+}
+
+/// Profile-neutral addressable controller haptic effect (`LI_CONTROLLER_HAPTIC_EFFECT`, 0x5505).
+public struct ControllerHapticEffect: Equatable, Sendable {
+    public let target: UInt8
+    public let kind: UInt8
+    public let gainDb: Int8
+    public let intensity: UInt16
+    public let frequencyHz: UInt16
+    public let durationUs: Int32
+    public let intervalUs: UInt32
+    public let repeatCount: UInt16
+    public let lfoFrequencyHz: UInt16
+    public let lfoDepthPercent: UInt8
+    public let startFrequencyHz: UInt16
+    public let endFrequencyHz: UInt16
+    public let scriptId: UInt8
+
+    public init(
+        target: UInt8,
+        kind: UInt8,
+        gainDb: Int8 = 0,
+        intensity: UInt16 = 0,
+        frequencyHz: UInt16 = 0,
+        durationUs: Int32 = 0,
+        intervalUs: UInt32 = 0,
+        repeatCount: UInt16 = 0,
+        lfoFrequencyHz: UInt16 = 0,
+        lfoDepthPercent: UInt8 = 0,
+        startFrequencyHz: UInt16 = 0,
+        endFrequencyHz: UInt16 = 0,
+        scriptId: UInt8 = 0
+    ) {
+        self.target = target
+        self.kind = kind
+        self.gainDb = gainDb
+        self.intensity = intensity
+        self.frequencyHz = frequencyHz
+        self.durationUs = durationUs
+        self.intervalUs = intervalUs
+        self.repeatCount = repeatCount
+        self.lfoFrequencyHz = lfoFrequencyHz
+        self.lfoDepthPercent = lfoDepthPercent
+        self.startFrequencyHz = startFrequencyHz
+        self.endFrequencyHz = endFrequencyHz
+        self.scriptId = scriptId
     }
 }

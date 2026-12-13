@@ -223,6 +223,8 @@ final class EnetControlChannel: @unchecked Sendable {
     /// host's wire layout + which trigger modes it sent, without flooding the
     /// ring if a game re-arms the trigger effect at frame rate.
     var loggedFirstAdaptiveTriggers = false
+    /// First-sighting latch for SET_CONTROLLER_HAPTICS (0x5505).
+    var loggedFirstControllerHaptics = false
 
     /// The PC sends every control message on channel 0, so a lost message's
     /// retransmit must land before its successors (ENet's in-order delivery).
@@ -416,6 +418,9 @@ final class EnetControlChannel: @unchecked Sendable {
     /// the consumer hops off it (DualSenseHID does its IOKit write on its own
     /// serial path). Only sent to DualSense pads (Sunshine extension).
     var onSetAdaptiveTriggers: ((UInt16, UInt8, UInt8, UInt8, [UInt8], [UInt8]) -> Void)?
+    /// Fired for EVERY host SET_CONTROLLER_HAPTICS (0x5505): (controllerNumber, effect).
+    /// Called on the receive thread; consumers must write off-thread (e.g. HIDInputThread).
+    var onSetControllerHaptics: ((UInt16, ControllerHapticEffect) -> Void)?
     /// Fired AT MOST ONCE when the channel tears down (interrupt()/close(),
     /// whichever lands first - see fireTeardownOnce). Covers every stream-end
     /// path: user stop, watchdog teardown, and host TERMINATION (which funnels

@@ -267,6 +267,9 @@ extension NativeBackend {
                                        typeLeft: typeLeft, typeRight: typeRight,
                                        left: left, right: right)
         }
+        enet.onSetControllerHaptics = { controllerNumber, effect in
+            events.setControllerHaptics(controller: controllerNumber, effect: effect)
+        }
     }
 
     /// FAST-START at SETUP-audio, like moonlight's notifyAudioPortNegotiationComplete: build the receiver and
