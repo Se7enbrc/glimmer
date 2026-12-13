@@ -1,0 +1,312 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 ugfugl.io
+
+import Foundation
+import GlimmerEngine
+import IOKit.hid
+
+/// One native Valve Steam Controller (2nd gen, "Triton") HID interface.
+/// Captures raw vendor reports on `HIDInputThread`, disables Lizard Mode while active,
+/// and bridges buttons, sticks, triggers, dual trackpads, gyro/accel, battery, and rumble.
+final class SteamTritonDevice: @unchecked Sendable {
+    let device: IOHIDDevice
+    let id: UInt64
+    let productID: Int
+    let name: String
+    let isDongle: Bool
+
+    private let lock = NSLock()
+    private var reportBuffer = [UInt8](repeating: 0, count: 64)
+    private var opened = false
+    private var connected = false
+    private var sensorsEnabled = false
+    private var latestState: SteamTritonProtocol.State?
+    private var latestBattery: SteamTritonProtocol.Battery?
+    private var latestMotion: ControllerMotionSample?
+    private var stateHandler: (@Sendable (SteamTritonProtocol.State, TimeInterval) -> Void)?
+    private var motionHandler: (@Sendable (ControllerMotionSample) -> Void)?
+    private var connectionHandler: (@Sendable (Bool) -> Void)?
+    private var maintenanceTimer: DispatchSourceTimer?
+    private var rumbleTimer: DispatchSourceTimer?
+    private var rumbleLow: UInt16 = 0
+    private var rumbleHigh: UInt16 = 0
+
+    init(device: IOHIDDevice, id: UInt64, productID: Int, name: String) {
+        self.device = device
+        self.id = id
+        self.productID = productID
+        self.name = name
+        self.isDongle = SteamTritonProtocol.isDongle(productID: productID)
+        // Wired / BLE devices are connected as soon as the HID device appears; dongles wait for wireless state.
+        self.connected = !isDongle
+    }
+
+    var isConnected: Bool { lock.withLock { connected } }
+    var state: SteamTritonProtocol.State? { lock.withLock { latestState } }
+
+    func setConnectionHandler(_ handler: (@Sendable (Bool) -> Void)?) {
+        lock.withLock { connectionHandler = handler }
+    }
+
+    func setStateHandler(_ handler: (@Sendable (SteamTritonProtocol.State, TimeInterval) -> Void)?) {
+        lock.withLock { stateHandler = handler }
+    }
+
+    var motionCapture: ControllerMotionCapture {
+        ControllerMotionCapture(
+            hasAcceleration: true,
+            hasRotation: true,
+            read: { [weak self] in self?.lock.withLock { self?.latestMotion } },
+            setHandler: { [weak self] handler in
+                self?.lock.withLock { self?.motionHandler = handler }
+            },
+            setSensorsActive: { [weak self] enabled in
+                self?.setSensorsEnabled(enabled)
+            }
+        )
+    }
+
+    var batteryCapture: ControllerBatteryCapture {
+        ControllerBatteryCapture { [weak self] in
+            guard let reading = self?.lock.withLock({ self?.latestBattery }) else { return nil }
+            let state: ControllerBatterySample.State = switch Int32(reading.state) {
+            case StreamProtocol.LI_BATTERY_STATE_DISCHARGING: .discharging
+            case StreamProtocol.LI_BATTERY_STATE_CHARGING: .charging
+            case StreamProtocol.LI_BATTERY_STATE_FULL: .full
+            default: .unknown
+            }
+            return ControllerBatterySample(state: state, level: Float(reading.percent) / 100.0)
+        }
+    }
+
+    func start() {
+        let shouldOpen = lock.withLock { () -> Bool in
+            guard !opened else { return false }
+            opened = true
+            return true
+        }
+        guard shouldOpen else { return }
+
+        let address = UInt(bitPattern: Unmanaged.passUnretained(self).toOpaque())
+        HIDInputThread.shared.sync {
+            guard let ptr = UnsafeRawPointer(bitPattern: address) else { return }
+            let me = Unmanaged<SteamTritonDevice>.fromOpaque(ptr).takeUnretainedValue()
+            let rc = IOHIDDeviceOpen(me.device, IOOptionBits(kIOHIDOptionsTypeNone))
+            if rc != kIOReturnSuccess {
+                Diag.notice("Steam Triton HID open failed (\(rc)) for \(me.name)", "Controller")
+            }
+            IOHIDDeviceScheduleWithRunLoop(me.device, CFRunLoopGetCurrent(), CFRunLoopMode.commonModes.rawValue)
+            me.reportBuffer.withUnsafeMutableBufferPointer { buf in
+                guard let base = buf.baseAddress else { return }
+                IOHIDDeviceRegisterInputReportCallback(
+                    me.device, base, buf.count, Self.inputReportCallback,
+                    Unmanaged.passUnretained(me).toOpaque()
+                )
+            }
+            if me.isConnected {
+                me.sendMaintenance(lizardModeEnabled: false)
+            }
+        }
+        startMaintenanceTimer()
+    }
+
+    func stop() {
+        let shouldClose = lock.withLock { () -> Bool in
+            guard opened else { return false }
+            opened = false
+            stateHandler = nil
+            motionHandler = nil
+            connectionHandler = nil
+            rumbleLow = 0
+            rumbleHigh = 0
+            return true
+        }
+        stopTimers()
+        guard shouldClose else { return }
+
+        let address = UInt(bitPattern: Unmanaged.passUnretained(self).toOpaque())
+        HIDInputThread.shared.sync {
+            guard let ptr = UnsafeRawPointer(bitPattern: address) else { return }
+            let me = Unmanaged<SteamTritonDevice>.fromOpaque(ptr).takeUnretainedValue()
+            me.sendRumble(low: 0, high: 0)
+            me.sendMaintenance(lizardModeEnabled: true)
+            IOHIDDeviceRegisterInputReportCallback(me.device, &me.reportBuffer, 0, nil, nil)
+            IOHIDDeviceUnscheduleFromRunLoop(me.device, CFRunLoopGetCurrent(), CFRunLoopMode.commonModes.rawValue)
+            IOHIDDeviceClose(me.device, IOOptionBits(kIOHIDOptionsTypeNone))
+        }
+    }
+
+    func setRumble(low: UInt16, high: UInt16) {
+        let shouldRun = lock.withLock { () -> Bool in
+            rumbleLow = low
+            rumbleHigh = high
+            return opened && connected
+        }
+        guard shouldRun else { return }
+        sendRumbleAsync(low: low, high: high)
+        updateRumbleTimer(active: low != 0 || high != 0)
+    }
+
+    func stopRumble() {
+        setRumble(low: 0, high: 0)
+    }
+
+    private func setSensorsEnabled(_ enabled: Bool) {
+        let shouldSend = lock.withLock { () -> Bool in
+            guard sensorsEnabled != enabled else { return false }
+            sensorsEnabled = enabled
+            return opened && connected
+        }
+        guard shouldSend else { return }
+        let report = SteamTritonProtocol.sensorsFeatureReport(enabled: enabled)
+        sendFeatureReportAsync(report)
+    }
+
+    private static let inputReportCallback: IOHIDReportCallback = { context, result, _, _, _, report, length in
+        guard result == kIOReturnSuccess, let context, length > 0 else { return }
+        let me = Unmanaged<SteamTritonDevice>.fromOpaque(context).takeUnretainedValue()
+        let buffer = UnsafeBufferPointer(start: report, count: length)
+        me.handleReport(buffer)
+    }
+
+    private func handleReport(_ buffer: UnsafeBufferPointer<UInt8>) {
+        guard let event = SteamTritonProtocol.decode(report: buffer) else { return }
+        switch event {
+        case .wireless(let nowConnected):
+            let handler = lock.withLock { () -> (@Sendable (Bool) -> Void)? in
+                guard connected != nowConnected else { return nil }
+                connected = nowConnected
+                if !nowConnected {
+                    latestState = nil
+                    latestMotion = nil
+                }
+                return connectionHandler
+            }
+            if nowConnected { sendMaintenance(lizardModeEnabled: false) }
+            handler?(nowConnected)
+
+        case .battery(let reading):
+            lock.withLock { latestBattery = reading }
+
+        case .state(let state):
+            let now = ProcessInfo.processInfo.systemUptime
+            let (becameConnected, connHandler, sHandler, mHandler, sendMotion) = lock.withLock {
+                let became = !connected
+                if became { connected = true }
+                latestState = state
+                latestMotion = state.motion
+                return (became, connectionHandler, stateHandler, motionHandler, sensorsEnabled)
+            }
+            if becameConnected {
+                sendMaintenance(lizardModeEnabled: false)
+                connHandler?(true)
+            }
+            sHandler?(state, now)
+            if sendMotion { mHandler?(state.motion) }
+        }
+    }
+
+    // MARK: - Maintenance & rumble timers
+
+    private func startMaintenanceTimer() {
+        let timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
+        timer.schedule(deadline: .now() + .seconds(3), repeating: .seconds(3))
+        timer.setEventHandler { [weak self] in
+            guard let self else { return }
+            let active = self.lock.withLock { self.opened && self.connected }
+            guard active else { return }
+            let sensors = self.lock.withLock { self.sensorsEnabled }
+            let report = SteamTritonProtocol.maintenanceFeatureReport(lizardModeEnabled: false,
+                                                                      sensorsEnabled: sensors)
+            self.sendFeatureReportAsync(report)
+        }
+        lock.withLock {
+            maintenanceTimer?.cancel()
+            maintenanceTimer = timer
+        }
+        timer.resume()
+    }
+
+    private func updateRumbleTimer(active: Bool) {
+        lock.withLock {
+            if !active {
+                rumbleTimer?.cancel()
+                rumbleTimer = nil
+                return
+            }
+            guard rumbleTimer == nil else { return }
+            let timer = DispatchSource.makeTimerSource(queue: .global(qos: .userInteractive))
+            timer.schedule(deadline: .now() + .milliseconds(40), repeating: .milliseconds(40))
+            timer.setEventHandler { [weak self] in
+                guard let self else { return }
+                let (low, high, live) = self.lock.withLock {
+                    (self.rumbleLow, self.rumbleHigh, self.opened && self.connected)
+                }
+                guard live, low != 0 || high != 0 else {
+                    self.updateRumbleTimer(active: false)
+                    return
+                }
+                self.sendRumbleAsync(low: low, high: high)
+            }
+            rumbleTimer = timer
+            timer.resume()
+        }
+    }
+
+    private func stopTimers() {
+        lock.withLock {
+            maintenanceTimer?.cancel()
+            maintenanceTimer = nil
+            rumbleTimer?.cancel()
+            rumbleTimer = nil
+        }
+    }
+
+    // MARK: - HID report writes (called on HIDInputThread)
+
+    private func sendMaintenance(lizardModeEnabled: Bool) {
+        let sensors = lock.withLock { sensorsEnabled }
+        let report = SteamTritonProtocol.maintenanceFeatureReport(lizardModeEnabled: lizardModeEnabled,
+                                                                  sensorsEnabled: !lizardModeEnabled && sensors)
+        sendFeatureReport(report)
+    }
+
+    private func sendFeatureReportAsync(_ report: [UInt8]) {
+        let address = UInt(bitPattern: Unmanaged.passRetained(self).toOpaque())
+        HIDInputThread.shared.perform {
+            guard let ptr = UnsafeRawPointer(bitPattern: address) else { return }
+            let me = Unmanaged<SteamTritonDevice>.fromOpaque(ptr).takeRetainedValue()
+            guard me.lock.withLock({ me.opened }) else { return }
+            me.sendFeatureReport(report)
+        }
+    }
+
+    private func sendFeatureReport(_ report: [UInt8]) {
+        guard report.count > 1 else { return }
+        let reportID = CFIndex(report[0])
+        report.withUnsafeBufferPointer { buf in
+            guard let base = buf.baseAddress else { return }
+            // macOS IOHIDDeviceSetReport expects the payload excluding the leading report ID byte.
+            _ = IOHIDDeviceSetReport(device, kIOHIDReportTypeFeature, reportID, base + 1, buf.count - 1)
+        }
+    }
+
+    private func sendRumbleAsync(low: UInt16, high: UInt16) {
+        let address = UInt(bitPattern: Unmanaged.passRetained(self).toOpaque())
+        HIDInputThread.shared.perform {
+            guard let ptr = UnsafeRawPointer(bitPattern: address) else { return }
+            let me = Unmanaged<SteamTritonDevice>.fromOpaque(ptr).takeRetainedValue()
+            guard me.lock.withLock({ me.opened }) else { return }
+            me.sendRumble(low: low, high: high)
+        }
+    }
+
+    private func sendRumble(low: UInt16, high: UInt16) {
+        let report = SteamTritonProtocol.rumbleOutputReport(lowFrequency: low, highFrequency: high)
+        let reportID = CFIndex(report[0])
+        report.withUnsafeBufferPointer { buf in
+            guard let base = buf.baseAddress else { return }
+            _ = IOHIDDeviceSetReport(device, kIOHIDReportTypeOutput, reportID, base + 1, buf.count - 1)
+        }
+    }
+}

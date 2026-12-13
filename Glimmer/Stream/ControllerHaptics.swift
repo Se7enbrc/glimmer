@@ -23,9 +23,17 @@ private final class MacControllerHaptics: @unchecked Sendable {
     private init() {
         var platform = ControllerHaptics.Platform()
         platform.appActive = { NSApplication.shared.isActive }
-        platform.stopHID = { DispatchQueue.main.async { HIDGamepadManager.shared.stopRumble() } }
+        platform.stopHID = {
+            DispatchQueue.main.async {
+                HIDGamepadManager.shared.stopRumble()
+                SteamTritonManager.shared.stopRumble()
+            }
+        }
         platform.rumbleHID = { rumble, times in
-            DispatchQueue.main.async { HIDGamepadManager.shared.enqueueRumble(rumble, submittedAt: times) }
+            DispatchQueue.main.async {
+                HIDGamepadManager.shared.enqueueRumble(rumble, submittedAt: times)
+                SteamTritonManager.shared.enqueueRumble(rumble, submittedAt: times)
+            }
         }
         engine = ControllerHaptics(platform: platform)
         let center = NotificationCenter.default
