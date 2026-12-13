@@ -54,7 +54,7 @@ final class SteamTritonManager {
     /// True if a macOS `GCController` corresponds to an active native Triton HID device
     /// so `ControllerForwarder` does not attach a duplicate Xbox-style controller slot.
     func ownsGameController(_ gamepad: GCController) -> Bool {
-        guard !devices.isEmpty else { return false }
+        guard devices.values.contains(where: \.isConnected) else { return false }
         let vendor = (gamepad.vendorName ?? "").lowercased()
         let category = gamepad.productCategory.lowercased()
         return vendor.contains("steam") || vendor.contains("valve") || category.contains("steam")
