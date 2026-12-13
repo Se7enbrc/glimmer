@@ -86,13 +86,14 @@ final class SteamTritonDevice: @unchecked Sendable {
         }
     }
 
-    func start() {
+    @discardableResult
+    func start() -> Bool {
         let shouldOpen = lock.withLock { () -> Bool in
             guard !opened else { return false }
             opened = true
             return true
         }
-        guard shouldOpen else { return }
+        guard shouldOpen else { return lock.withLock { opened } }
 
         let address = UInt(bitPattern: Unmanaged.passUnretained(self).toOpaque())
         HIDInputThread.shared.sync {
@@ -100,7 +101,10 @@ final class SteamTritonDevice: @unchecked Sendable {
             let me = Unmanaged<SteamTritonDevice>.fromOpaque(ptr).takeUnretainedValue()
             let rc = IOHIDDeviceOpen(me.device, IOOptionBits(kIOHIDOptionsTypeNone))
             guard rc == kIOReturnSuccess else {
-                me.lock.withLock { me.opened = false }
+                me.lock.withLock {
+                    me.opened = false
+                    me.connected = false
+                }
                 Diag.notice("Steam Triton HID open failed (\(rc)) for \(me.name)", "Controller")
                 return
             }
@@ -113,8 +117,9 @@ final class SteamTritonDevice: @unchecked Sendable {
                 me.sendMaintenance(lizardModeEnabled: false)
             }
         }
-        guard lock.withLock({ opened }) else { return }
+        guard lock.withLock({ opened }) else { return false }
         startMaintenanceTimer()
+        return true
     }
 
     func stop() {
@@ -180,16 +185,27 @@ final class SteamTritonDevice: @unchecked Sendable {
         guard let event = SteamTritonProtocol.decode(report: buffer) else { return }
         switch event {
         case .wireless(let nowConnected):
-            let handler = lock.withLock { () -> (@Sendable (Bool) -> Void)? in
-                guard connected != nowConnected else { return nil }
+            let (handler, resumeRumble) = lock.withLock {
+                () -> ((@Sendable (Bool) -> Void)?, (low: UInt16, high: UInt16)?) in
+                guard connected != nowConnected else { return (nil, nil) }
                 connected = nowConnected
                 if !nowConnected {
                     latestState = nil
                     latestMotion = nil
+                    return (connectionHandler, nil)
                 }
-                return connectionHandler
+                let rumble: (UInt16, UInt16)? = (rumbleLow != 0 || rumbleHigh != 0) ? (rumbleLow, rumbleHigh) : nil
+                return (connectionHandler, rumble)
             }
-            if nowConnected { sendMaintenance(lizardModeEnabled: false) }
+            if nowConnected {
+                sendMaintenance(lizardModeEnabled: false)
+                if let resumeRumble {
+                    sendRumble(low: resumeRumble.low, high: resumeRumble.high)
+                    updateRumbleTimer(active: true)
+                }
+            } else {
+                updateRumbleTimer(active: false)
+            }
             handler?(nowConnected)
 
         case .battery(let reading):

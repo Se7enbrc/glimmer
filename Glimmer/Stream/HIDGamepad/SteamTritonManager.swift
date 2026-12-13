@@ -159,7 +159,10 @@ final class SteamTritonManager {
                 }
             }
         }
-        triton.start()
+        guard triton.start() else {
+            devices.removeValue(forKey: id)
+            return
+        }
         Diag.notice("Steam Triton interface matched: \(name) (0x\(String(product, radix: 16)))", "Controller")
         if triton.isConnected { onAttach?(triton) }
     }
