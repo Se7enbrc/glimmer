@@ -12,7 +12,6 @@
 @testable import GlimmerEngine
 import Foundation
 import Testing
-@testable import Glimmer
 
 /// Records what the depacketizer assembled: the fuzz asserts the size bound and that the
 /// valid stream really produced frames.
@@ -58,23 +57,24 @@ struct StreamFuzzTests {
             var payload = (0..<payloadSize).map { _ in rng.byte() }
             if index == 0 {
                 // Non-key frames carry the RFI recovery type, as the PC's do after a loss report.
-                let start = VideoWire.frameHeader(type: isKeyFrame ? 2 : 4, lastPayloadLength: payloadSize)
+                let start = FuzzStreamFixtures.frameHeader(type: isKeyFrame ? 2 : 4, lastPayloadLength: payloadSize)
                     + (isKeyFrame ? keyFrameStarts[format, default: []] : [])
                 payload.replaceSubrange(0..<min(start.count, payloadSize), with: start.prefix(payloadSize))
             }
             var flags: UInt8 = index == 0 ? RtpVideoQueue.FLAG_SOF : 0
             if index == geometry.data - 1 { flags |= RtpVideoQueue.FLAG_EOF }
-            data.append(VideoWire.shard(seq: firstSeq &+ UInt16(index), frame: frame, spi: firstSpi + UInt32(index),
-                                        fecIndex: index, dataCount: geometry.data, fecPercent: geometry.percent,
-                                        flags: flags, payload: payload))
+            data.append(FuzzStreamFixtures.shard(seq: firstSeq &+ UInt16(index), frame: frame,
+                                                 spi: firstSpi + UInt32(index),
+                                                 fecIndex: index, dataCount: geometry.data,
+                                                 fecPercent: geometry.percent, flags: flags, payload: payload))
         }
         let parityCount = (geometry.data * geometry.percent + 99) / 100
         guard parityCount > 0 else { return data }
-        let parity = ReedSolomonTests.cauchyParity(data: data, ds: geometry.data, ps: parityCount, bs: size)
+        let parity = FuzzStreamFixtures.cauchyParity(data: data, ds: geometry.data, ps: parityCount, bs: size)
         return data + parity.enumerated().map { offset, bytes in
-            VideoWire.shard(seq: firstSeq &+ UInt16(geometry.data + offset), frame: frame, spi: 0,
-                            fecIndex: geometry.data + offset, dataCount: geometry.data, fecPercent: geometry.percent,
-                            flags: 0, payload: Array(bytes[32...]))
+            FuzzStreamFixtures.shard(seq: firstSeq &+ UInt16(geometry.data + offset), frame: frame, spi: 0,
+                                     fecIndex: geometry.data + offset, dataCount: geometry.data,
+                                     fecPercent: geometry.percent, flags: 0, payload: Array(bytes[32...]))
         }
     }
 
@@ -133,7 +133,7 @@ struct StreamFuzzTests {
     @Test @MainActor func fuzzAV1SequenceHeader() {
         var rng = SplitMix64(seed: 0xA1A1_5E0_0000_0012)
         let decoder = VideoDecoder()
-        let fixtures = [false, true].map { AV1SequenceHeaderTests.sequenceHeader(decoderModel: $0) }
+        let fixtures = [false, true].map { FuzzStreamFixtures.av1SequenceHeader(decoderModel: $0) }
         for fixture in fixtures {
             #expect(decoder.parseAV1SequenceHeader(fixture)?.bitDepth == 10)
         }
