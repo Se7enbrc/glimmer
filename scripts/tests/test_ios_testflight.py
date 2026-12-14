@@ -540,6 +540,14 @@ class TestFlightTests(FixtureTestCase):
         self.assertIn('if: always()\n        run: python3 scripts/ios-testflight.py cleanup', signing_job)
         self.assertNotIn('notarytool', workflow)
 
+    def test_credentials_decodes_profile_with_ephemeral_keychain(self):
+        source = (Path(__file__).resolve().parents[1] / 'ios-testflight-sign.py').read_text()
+        create = source.index("run(['security', 'create-keychain'")
+        unlock = source.index("run(['security', 'unlock-keychain'")
+        decode = source.index("run(['security', 'cms', '-D', '-k', str(keychain)")
+        self.assertLess(create, unlock)
+        self.assertLess(unlock, decode)
+
 
 if __name__ == '__main__':
     unittest.main()

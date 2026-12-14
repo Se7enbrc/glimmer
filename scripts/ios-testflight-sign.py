@@ -94,14 +94,14 @@ def credentials(team):
     root.mkdir(mode=0o700)
     secret_file('IOS_DISTRIBUTION_P12_BASE64', root / 'distribution.p12')
     secret_file('IOS_APP_STORE_PROFILE_BASE64', root / 'profile.mobileprovision')
-    raw = run(['security', 'cms', '-D', '-i', str(root / 'profile.mobileprovision')]).stdout
-    profile = plistlib.loads(raw)
-    validate_profile(profile, team)
     keychain = root / 'signing.keychain-db'
     password = secrets.token_hex(32)
     run(['security', 'create-keychain', '-p', password, str(keychain)])
     run(['security', 'set-keychain-settings', '-lut', '3600', str(keychain)])
     run(['security', 'unlock-keychain', '-p', password, str(keychain)])
+    raw = run(['security', 'cms', '-D', '-k', str(keychain), '-i', str(root / 'profile.mobileprovision')]).stdout
+    profile = plistlib.loads(raw)
+    validate_profile(profile, team)
     run(['security', 'import', str(root / 'distribution.p12'), '-k', str(keychain),
          '-P', os.environ['IOS_DISTRIBUTION_P12_PASSWORD'], '-T', '/usr/bin/codesign', '-T', '/usr/bin/security'])
     run(['security', 'set-key-partition-list', '-S', 'apple-tool:,apple:,codesign:', '-s',
