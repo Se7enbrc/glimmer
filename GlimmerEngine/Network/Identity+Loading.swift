@@ -10,16 +10,72 @@ extension IdentityManager {
 
     func load() throws -> Identity {
         guard protectedDataAvailable() else { throw IdentityStorageError.unavailable }
-        guard let defaults else { throw IdentityStorageError.defaultsUnavailable }
         if let cached { return cached }
-        return try FileIdentityStore.withExclusiveAccess(base: storageRoot()) { try loadUncached(defaults: defaults) }
+        switch backing {
+        case let .file(storageRoot, defaults, migrateIdentity):
+            guard let defaults else { throw IdentityStorageError.defaultsUnavailable }
+            return try FileIdentityStore.withExclusiveAccess(base: storageRoot()) {
+                try loadUncached(defaults: defaults, storageRoot: storageRoot, migrateIdentity: migrateIdentity)
+            }
+        case let .keychain(store, service, account):
+            return try loadFromKeychain(store: store, service: service, account: account)
+        }
     }
 
-    private func loadUncached(defaults: UserDefaults) throws -> Identity {
+    private func loadFromKeychain(store: KeychainStore, service: String, account: String) throws -> Identity {
+        if let existing = try store.read(service, account) {
+            let identity = try validatedKeychainIdentity(existing)
+            cached = identity
+            log.info("Loaded identity from keychain store")
+            return identity
+        }
+        log.info("No existing client identity - generating a new one (keychain store)")
+        let (certPEM, keyPEM) = try generateKeyPairAndCert()
+        let uid = try generateUniqueID()
+        let identity = Identity(uniqueID: uid, certPEM: certPEM, keyPEM: keyPEM)
+        do { _ = try PEM.identity(certPEM: identity.certPEM, keyPEM: identity.keyPEM) } catch {
+            throw IdentityStorageError.invalidIdentity
+        }
+        let encoded = try JSONEncoder().encode(identity)
+        do {
+            try store.add(encoded, service, account)
+        } catch IdentityStorageError.alreadyExists {
+            guard let winner = try store.read(service, account) else {
+                throw IdentityStorageError.incompleteIdentity
+            }
+            let resolved = try validatedKeychainIdentity(winner)
+            cached = resolved
+            return resolved
+        }
+        cached = identity
+        log.info("Wrote freshly-generated identity to keychain store")
+        return identity
+    }
+
+    private func validatedKeychainIdentity(_ data: Data) throws -> Identity {
+        let identity: Identity
+        do {
+            identity = try JSONDecoder().decode(Identity.self, from: data)
+        } catch {
+            throw IdentityStorageError.incompleteIdentity
+        }
+        guard !identity.certPEM.isEmpty, !identity.keyPEM.isEmpty,
+              !identity.uniqueID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw IdentityStorageError.incompleteIdentity
+        }
+        do { _ = try PEM.identity(certPEM: identity.certPEM, keyPEM: identity.keyPEM) } catch {
+            throw IdentityStorageError.invalidIdentity
+        }
+        return identity
+    }
+
+    private func loadUncached(defaults: UserDefaults,
+                              storageRoot: @Sendable () throws -> URL,
+                              migrateIdentity: @Sendable (String?) throws -> AdoptedQtIdentity?) throws -> Identity {
 
         try FileIdentityStore.discardStaging(base: storageRoot())
         // Files are authoritative even when preferences were reset or restored separately.
-        if let identity = try loadFromFileStore() {
+        if let identity = try loadFromFileStore(storageRoot: storageRoot) {
             cached = identity
             defaults.set(Self.fileStorageVersion, forKey: Self.fileStorageFlag)
             log.info("Loaded identity from file store")
@@ -68,7 +124,7 @@ extension IdentityManager {
                 uid = try generateUniqueID()
             }
             let identity = Identity(uniqueID: uid, certPEM: certPEM, keyPEM: keyPEM)
-            try writeIdentityToFileStore(identity)
+            try writeIdentityToFileStore(identity, storageRoot: storageRoot)
             wipeUserDefaultsPlaintext(defaults: defaults)
             defaults.set(Self.fileStorageVersion, forKey: Self.fileStorageFlag)
             cached = identity
@@ -88,7 +144,7 @@ extension IdentityManager {
             uid = try generateUniqueID()
         }
         let identity = Identity(uniqueID: uid, certPEM: certPEM, keyPEM: keyPEM)
-        try writeIdentityToFileStore(identity)
+        try writeIdentityToFileStore(identity, storageRoot: storageRoot)
         wipeUserDefaultsPlaintext(defaults: defaults)
         defaults.set(Self.fileStorageVersion, forKey: Self.fileStorageFlag)
         cached = identity
@@ -110,7 +166,7 @@ extension IdentityManager {
     // MARK: File store (current backend)
 
     /// Established bytes are never repaired or replaced, including an orphaned client ID.
-    func loadFromFileStore() throws -> Identity? {
+    func loadFromFileStore(storageRoot: () throws -> URL) throws -> Identity? {
         let base = try storageRoot()
         guard try FileIdentityStore.hasStoredFiles(base: base) else { return nil }
         let certData = try FileIdentityStore.read(account: Self.accountCert, base: base)
@@ -130,7 +186,7 @@ extension IdentityManager {
     }
 
     /// Publish the entire validated identity at once, leaving failed creation only in staging.
-    func writeIdentityToFileStore(_ identity: Identity) throws {
+    func writeIdentityToFileStore(_ identity: Identity, storageRoot: () throws -> URL) throws {
         do { _ = try PEM.identity(certPEM: identity.certPEM, keyPEM: identity.keyPEM) } catch {
             throw IdentityStorageError.invalidIdentity
         }

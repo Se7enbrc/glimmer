@@ -76,6 +76,36 @@ public enum PinnedCertStore {
         defaults.removeObject(forKey: legacyDefaultsKey(for: hostID))
     }
 
+    // MARK: Keychain-backed pins (tvOS)
+
+    public static func load(forHostID hostID: String, keychain: KeychainStore = .system,
+                            service: String = KeychainStore.pinnedHostsService,
+                            protectedDataAvailable: () -> Bool = { true }) throws -> String? {
+        guard protectedDataAvailable() else { throw IdentityStorageError.unavailable }
+        guard let data = try keychain.read(service, hostID) else { return nil }
+        guard let pem = String(data: data, encoding: .utf8), !pem.isEmpty else {
+            throw StreamError.crypto("The saved PC certificate is unreadable")
+        }
+        return pem
+    }
+
+    public static func store(pem: String, forHostID hostID: String, keychain: KeychainStore = .system,
+                             service: String = KeychainStore.pinnedHostsService,
+                             protectedDataAvailable: () -> Bool = { true }) throws {
+        guard protectedDataAvailable() else { throw IdentityStorageError.unavailable }
+        guard !pem.isEmpty else {
+            throw StreamError.crypto("Refused to store an empty PC certificate")
+        }
+        try keychain.upsert(Data(pem.utf8), service, hostID)
+    }
+
+    public static func delete(forHostID hostID: String, keychain: KeychainStore = .system,
+                              service: String = KeychainStore.pinnedHostsService,
+                              protectedDataAvailable: () -> Bool = { true }) throws {
+        guard protectedDataAvailable() else { throw IdentityStorageError.unavailable }
+        try keychain.delete(service, hostID)
+    }
+
     /// Legacy UserDefaults key, kept only for the read-side migration
     /// (`load(forHostID:)`) which lifts the value out then deletes it.
     /// Nothing writes here anymore - see the file-backed store below.

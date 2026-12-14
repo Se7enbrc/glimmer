@@ -4,6 +4,7 @@
 import Foundation
 import GlimmerEngine
 import Testing
+import UIKit
 
 @testable import Glimmer_tvOS
 
@@ -53,4 +54,56 @@ func toggleControlsDuringStreaming() {
     model.toggleControls()
     #expect(!model.controlsVisible)
     #expect(recorder.focusCalls.last == true)
+}
+
+@MainActor
+@Test("Stream surface waits for a window scene before firing onWindowAttached")
+func surfaceWaitsForWindowAttachment() throws {
+    let surface = StreamSurfaceView()
+    var readyCount = 0
+    surface.onWindowAttached = { _ in readyCount += 1 }
+
+    // Detached view must not fire onWindowAttached on layout or explicit readiness checks.
+    surface.layoutSubviews()
+    surface.notifyIfReady()
+    #expect(readyCount == 0)
+
+    let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+    let window = UIWindow(windowScene: scene)
+    window.addSubview(surface)
+    #expect(readyCount >= 1)
+    surface.removeFromSuperview()
+}
+
+@MainActor
+@Test("Deferred surface starts once scene availability becomes active")
+func deferredSurfaceStartsWhenActive() {
+    let recorder = PlaybackRecorder()
+    let model = StreamSessionModel(launch: controlsLaunch(), makePlayback: { _, _, _ in recorder.playback })
+    let surface = StreamSurfaceView()
+
+    model.availabilityChanged(active: false)
+    model.start(surface: surface)
+    #expect(model.phase == .idle)
+
+    model.availabilityChanged(active: true)
+    #expect(model.phase == .connecting)
+}
+
+@MainActor
+@Test("Failure copy surfaces diagnostic codes for prepare, stage, and termination failures")
+func failureDiagnosticCodes() {
+    let detachedModel = StreamSessionModel(launch: controlsLaunch())
+    detachedModel.start(surface: StreamSurfaceView())
+    #expect(detachedModel.phase.isEnded)
+    #expect(detachedModel.diagnosticCode == "display-unavailable")
+
+    let recorder = PlaybackRecorder()
+    let model = StreamSessionModel(launch: controlsLaunch(), makePlayback: { _, _, _ in recorder.playback })
+    model.start(surface: StreamSurfaceView())
+    model.receive(StreamSession.Update(sessionID: recorder.sessionID, attemptID: UUID(),
+                                       event: .stageFailed(name: "rtsp", errorCode: -5)))
+    model.receive(StreamSession.Update(sessionID: recorder.sessionID, attemptID: UUID(), event: .stopped))
+    #expect(model.phase.isEnded)
+    #expect(model.diagnosticCode == "stage-rtsp (-5)")
 }

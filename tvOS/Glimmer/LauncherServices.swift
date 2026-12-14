@@ -3,6 +3,7 @@
 
 import Foundation
 import GlimmerEngine
+import os.log
 import UIKit
 
 struct SavedPC: Codable, Identifiable, Sendable {
@@ -33,23 +34,29 @@ struct PreparedPC: Sendable {
     let server: ServerInfo
 }
 
-// Apple TV has no data protection, so pairing state is always reachable.
+// Apple TV has no writable Application Support; keep identity and pins in the Keychain.
 @MainActor
 final class LauncherServices {
     enum Failure: Error { case unavailable, missingPin, invalidIdentity }
     private let defaults: UserDefaults
-    private let base: URL
+    private let keychain: KeychainStore
+    private let pinnedHostsService: String
     private let identity: IdentityManager
     private let deviceName: String
     private static let savedKey = "tvos.savedPCs"
     private static let lastConnectedKey = "tvos.lastConnectedPCID"
 
-    init(defaults: UserDefaults = PersistentStorage.defaults, base: URL,
+    init(defaults: UserDefaults = PersistentStorage.defaults,
+         keychain: KeychainStore = .system,
+         identityService: String = KeychainStore.identityService,
+         pinnedHostsService: String = KeychainStore.pinnedHostsService,
          deviceName: String = UIDevice.current.name) {
         self.defaults = defaults
-        self.base = base
+        self.keychain = keychain
+        self.pinnedHostsService = pinnedHostsService
         self.deviceName = deviceName
-        identity = IdentityManager(defaultsSuite: nil, supportBase: base, protectedDataAvailable: { true })
+        identity = IdentityManager(keychain: keychain, service: identityService,
+                                   protectedDataAvailable: { true })
     }
 
     func savedPCs() throws -> [SavedPC] {
@@ -65,7 +72,7 @@ final class LauncherServices {
         let remaining = try savedPCs().filter { $0.id != id }
         let encoded = try JSONEncoder().encode(remaining)
         // Keep the PC listed if its trust cannot be removed, so recovery can be retried.
-        try PinnedCertStore.delete(forHostID: id, defaults: defaults, base: base,
+        try PinnedCertStore.delete(forHostID: id, keychain: keychain, service: pinnedHostsService,
                                    protectedDataAvailable: { true })
         defaults.set(encoded, forKey: Self.savedKey)
         if defaults.string(forKey: Self.lastConnectedKey) == id {
@@ -102,8 +109,8 @@ final class LauncherServices {
         guard try loadPin(paired.uniqueId) == nil else { throw Failure.missingPin }
         // Recovery must be available even if the app list or pin write fails afterward.
         _ = try savePC(paired)
-        try PinnedCertStore.store(pem: pem, forHostID: paired.uniqueId, defaults: defaults, base: base,
-                                  protectedDataAvailable: { true })
+        try PinnedCertStore.store(pem: pem, forHostID: paired.uniqueId, keychain: keychain,
+                                  service: pinnedHostsService, protectedDataAvailable: { true })
         return PreparedPC(network: pc.network, server: paired)
     }
 
@@ -125,7 +132,7 @@ final class LauncherServices {
     }
 
     private func loadPin(_ id: String) throws -> String? {
-        try PinnedCertStore.load(forHostID: id, defaults: defaults, base: base,
+        try PinnedCertStore.load(forHostID: id, keychain: keychain, service: pinnedHostsService,
                                  protectedDataAvailable: { true })
     }
 
@@ -135,11 +142,19 @@ final class LauncherServices {
 }
 
 enum LauncherFailureCopy {
+    private static let log = Logger(subsystem: "io.ugfugl.Glimmer", category: "Launcher")
+
     static func storageMessage(_ error: Error, action: String) -> String {
-        "Glimmer couldn't \(action). Close the app and try again."
+        log.error("Storage failure during \(action, privacy: .public): \(String(describing: error), privacy: .public)")
+        return "Glimmer couldn't \(action). Close the app and try again."
     }
 
     static func message(_ error: Error, pcName: String = "the PC") -> String {
+        if let keychainError = error as? KeychainStorageError {
+            let op = keychainError.operation
+            log.error("Keychain \(op, privacy: .public) failed with OSStatus \(keychainError.status)")
+            return "Glimmer couldn't open its storage. Close the app and try again."
+        }
         if StreamFailure.connection(error) == .identityNeedsRestore {
             return StreamFailureCopy.identityNeedsRestore(pcName)
         }
