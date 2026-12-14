@@ -13,5 +13,6 @@ package struct SessionFeedback: Sendable {
     package var player: @Sendable (UInt16, UInt8, UInt8) -> Void = { _, _, _ in }
     package var motion: @Sendable (UInt16, UInt8, UInt16) -> Void = { _, _, _ in }
     package var adaptive: @Sendable (UInt16, UInt8, UInt8, UInt8, [UInt8], [UInt8]) -> Void = { _, _, _, _, _, _ in }
+    package var haptics: @Sendable (UInt16, ControllerHapticEffect) -> Void = { _, _ in }
     package init() {}
 }

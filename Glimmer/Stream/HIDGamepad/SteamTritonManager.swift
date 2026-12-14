@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// SPDX-FileCopyrightText: 2026 ugfugl.io
+
+import Foundation
+import GameController
+import GlimmerEngine
+import IOKit
+import IOKit.hid
+
+/// Discovers Valve Steam Controller (2nd gen, "Triton") HID interfaces on macOS and
+/// coordinates controller attachment, rumble routing, and GameController deduplication.
+@MainActor
+final class SteamTritonManager {
+    static let shared = SteamTritonManager()
+    private let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
+    private var clients = 0
+    private(set) var devices: [UInt64: SteamTritonDevice] = [:]
+    private var slots: [UInt8: SteamTritonDevice] = [:]
+    nonisolated private static let hapticLock = NSLock()
+    nonisolated(unsafe) private static var hapticSlots: [UInt8: SteamTritonDevice] = [:]
+    private var slotAssignedAt: [UInt8: UInt64] = [:]
+    private var pendingRumble: [UInt8: (low: UInt16, high: UInt16)] = [:]
+    private var rumbleFlushScheduled = false
+
+    var onAttach: ((SteamTritonDevice) -> Void)?
+    var onDetach: ((SteamTritonDevice) -> Void)?
+
+    private init() {}
+
+    func retain() {
+        clients += 1
+        guard clients == 1 else { return }
+        let matches = SteamTritonProtocol.supportedProductIDs.map {
+            [kIOHIDVendorIDKey: SteamTritonProtocol.vendorID, kIOHIDProductIDKey: $0]
+        }
+        IOHIDManagerSetDeviceMatchingMultiple(manager, matches as CFArray)
+        let context = Unmanaged.passUnretained(self).toOpaque()
+        IOHIDManagerRegisterDeviceMatchingCallback(manager, Self.matched, context)
+        IOHIDManagerRegisterDeviceRemovalCallback(manager, Self.removed, context)
+        scheduleManager()
+        let result = IOHIDManagerOpen(manager, IOOptionBits(kIOHIDOptionsTypeNone))
+        Diag.notice("Steam Triton HID manager open: \(result)", "Controller")
+    }
+
+    func release() {
+        guard clients > 0 else { return }
+        clients -= 1
+        guard clients == 0 else { return }
+        for id in Array(devices.keys) { remove(id) }
+        IOHIDManagerRegisterDeviceMatchingCallback(manager, nil, nil)
+        IOHIDManagerRegisterDeviceRemovalCallback(manager, nil, nil)
+        unscheduleManager()
+        IOHIDManagerClose(manager, IOOptionBits(kIOHIDOptionsTypeNone))
+    }
+
+    /// True if a macOS `GCController` corresponds to an active native Triton HID device
+    /// so `ControllerForwarder` does not attach a duplicate Xbox-style controller slot.
+    func ownsGameController(_ gamepad: GCController) -> Bool {
+        guard devices.values.contains(where: \.isConnected) else { return false }
+        let vendor = (gamepad.vendorName ?? "").lowercased()
+        let category = gamepad.productCategory.lowercased()
+        return vendor.contains("steam") || vendor.contains("valve") || category.contains("steam")
+    }
+
+    func register(slot: UInt8, device: SteamTritonDevice) {
+        slots[slot] = device
+        Self.hapticLock.withLock { Self.hapticSlots[slot] = device }
+        slotAssignedAt[slot] = DispatchTime.now().uptimeNanoseconds
+        pendingRumble[slot] = nil
+    }
+
+    func unregister(slot: UInt8) {
+        slots.removeValue(forKey: slot)?.stopRumble()
+        Self.hapticLock.withLock { _ = Self.hapticSlots.removeValue(forKey: slot) }
+        slotAssignedAt[slot] = nil
+        pendingRumble[slot] = nil
+    }
+
+    /// Routes host addressable haptics (0x5505) straight to the bound Triton device off-main.
+    nonisolated static func sendHapticEffect(slot: UInt16, effect: ControllerHapticEffect) {
+        guard slot < 16 else { return }
+        let device = hapticLock.withLock { hapticSlots[UInt8(slot)] }
+        device?.sendHapticEffect(effect)
+    }
+
+    func enqueueRumble(_ values: [UInt8: (low: UInt16, high: UInt16)], submittedAt: [UInt8: UInt64]) {
+        for (slot, motors) in values {
+            guard let assignedAt = slotAssignedAt[slot], let receivedAt = submittedAt[slot],
+                  assignedAt <= receivedAt else { continue }
+            pendingRumble[slot] = motors
+        }
+        guard !pendingRumble.isEmpty, !rumbleFlushScheduled else { return }
+        rumbleFlushScheduled = true
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.rumbleFlushScheduled = false
+            let pending = self.pendingRumble
+            self.pendingRumble.removeAll(keepingCapacity: true)
+            for (slot, motors) in pending {
+                self.slots[slot]?.setRumble(low: motors.low, high: motors.high)
+            }
+        }
+    }
+
+    func stopRumble() {
+        pendingRumble.removeAll(keepingCapacity: true)
+        for device in slots.values { device.stopRumble() }
+    }
+
+    private func scheduleManager() {
+        let address = UInt(bitPattern: Unmanaged.passUnretained(manager).toOpaque())
+        HIDInputThread.shared.sync {
+            guard let ptr = UnsafeRawPointer(bitPattern: address) else { return }
+            let mgr = Unmanaged<IOHIDManager>.fromOpaque(ptr).takeUnretainedValue()
+            IOHIDManagerScheduleWithRunLoop(mgr, CFRunLoopGetCurrent(), CFRunLoopMode.commonModes.rawValue)
+        }
+    }
+
+    private func unscheduleManager() {
+        let address = UInt(bitPattern: Unmanaged.passUnretained(manager).toOpaque())
+        HIDInputThread.shared.sync {
+            guard let ptr = UnsafeRawPointer(bitPattern: address) else { return }
+            let mgr = Unmanaged<IOHIDManager>.fromOpaque(ptr).takeUnretainedValue()
+            IOHIDManagerUnscheduleFromRunLoop(mgr, CFRunLoopGetCurrent(), CFRunLoopMode.commonModes.rawValue)
+        }
+    }
+
+    private static let matched: IOHIDDeviceCallback = { context, result, _, device in
+        guard result == kIOReturnSuccess, let context else { return }
+        let owner = Unmanaged<SteamTritonManager>.fromOpaque(context).takeUnretainedValue()
+        let address = UInt(bitPattern: Unmanaged.passRetained(device).toOpaque())
+        DispatchQueue.main.async {
+            guard let ptr = UnsafeRawPointer(bitPattern: address) else { return }
+            owner.add(Unmanaged<IOHIDDevice>.fromOpaque(ptr).takeRetainedValue())
+        }
+    }
+
+    private static let removed: IOHIDDeviceCallback = { context, _, _, device in
+        guard let context else { return }
+        let owner = Unmanaged<SteamTritonManager>.fromOpaque(context).takeUnretainedValue()
+        let address = UInt(bitPattern: Unmanaged.passUnretained(device).toOpaque())
+        DispatchQueue.main.async {
+            if let id = owner.devices.first(where: {
+                UInt(bitPattern: Unmanaged.passUnretained($0.value.device).toOpaque()) == address
+            })?.key { owner.remove(id) }
+        }
+    }
+
+    private func add(_ device: IOHIDDevice) {
+        guard clients > 0 else { return }
+        let vendor = (IOHIDDeviceGetProperty(device, kIOHIDVendorIDKey as CFString) as? NSNumber)?.intValue ?? 0
+        let product = (IOHIDDeviceGetProperty(device, kIOHIDProductIDKey as CFString) as? NSNumber)?.intValue ?? 0
+        guard SteamTritonProtocol.isSupported(vendorID: vendor, productID: product) else { return }
+        if SteamTritonProtocol.isDongle(productID: product), !Self.isDongleControllerInterface(device) {
+            return
+        }
+        var id: UInt64 = 0
+        guard IORegistryEntryGetRegistryEntryID(IOHIDDeviceGetService(device), &id) == kIOReturnSuccess,
+              devices[id] == nil else { return }
+        let name = (IOHIDDeviceGetProperty(device, kIOHIDProductKey as CFString) as? String) ?? "Steam Controller"
+        let triton = SteamTritonDevice(device: device, id: id, productID: product, name: name)
+        devices[id] = triton
+        triton.setConnectionHandler { [weak self, weak triton] connected in
+            DispatchQueue.main.async {
+                guard let self, let triton, self.devices[triton.id] != nil else { return }
+                if connected {
+                    self.onAttach?(triton)
+                } else {
+                    self.onDetach?(triton)
+                }
+            }
+        }
+        guard triton.start() else {
+            devices.removeValue(forKey: id)
+            return
+        }
+        Diag.notice("Steam Triton interface matched: \(name) (0x\(String(product, radix: 16)))", "Controller")
+        if triton.isConnected { onAttach?(triton) }
+    }
+
+    private func remove(_ id: UInt64) {
+        guard let triton = devices.removeValue(forKey: id) else { return }
+        onDetach?(triton)
+        triton.stop()
+    }
+
+    /// Proteus/Nereid pucks expose 4 controller HID slots on USB interfaces 2...5 (each with
+    /// 64-byte feature reports and >= 46-byte input reports); interface 6 is non-controller.
+    private static func isDongleControllerInterface(_ device: IOHIDDevice) -> Bool {
+        let maxFeature = (IOHIDDeviceGetProperty(device, kIOHIDMaxFeatureReportSizeKey as CFString)
+            as? NSNumber)?.intValue ?? 0
+        let maxInput = (IOHIDDeviceGetProperty(device, kIOHIDMaxInputReportSizeKey as CFString)
+            as? NSNumber)?.intValue ?? 0
+        guard maxFeature >= SteamTritonProtocol.featureReportLength,
+              maxInput >= SteamTritonProtocol.stateReportMinLength else { return false }
+        if let iface = usbInterfaceNumber(of: device) {
+            return (2...5).contains(iface)
+        }
+        return true
+    }
+
+    private static func usbInterfaceNumber(of device: IOHIDDevice) -> Int? {
+        let service = IOHIDDeviceGetService(device)
+        guard service != IO_OBJECT_NULL else { return nil }
+        let prop = IORegistryEntrySearchCFProperty(
+            service, kIOServicePlane, "bInterfaceNumber" as CFString, kCFAllocatorDefault,
+            IOOptionBits(kIORegistryIterateRecursively | kIORegistryIterateParents)
+        )
+        return (prop as? NSNumber)?.intValue
+    }
+}

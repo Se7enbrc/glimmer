@@ -123,6 +123,11 @@ final class MacStreamControls: NSObject, NSWindowDelegate {
             receive(slot: state.slot, token: input.controllerToken(slot: state.slot),
                     sample: .init(buttons: sample.buttons, analog: sample.analog))
         }
+        for state in input.attachedTritonControllers.values {
+            guard let sample = state.device.state else { continue }
+            receive(slot: state.slot, token: input.controllerToken(slot: state.slot),
+                    sample: .init(buttons: sample.buttons, analog: sample.analog))
+        }
     }
 
     func windowDidResignKey(_ notification: Notification) {

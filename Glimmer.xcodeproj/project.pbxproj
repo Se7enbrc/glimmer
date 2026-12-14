@@ -330,6 +330,10 @@
 		DEC0DE2026091900000000D9 /* HIDGamepadManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEC0DE2026091900000000DA /* HIDGamepadManager.swift */; };
 		DEC0DE2026091900000000DB /* HIDGamepadRumble.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEC0DE2026091900000000DC /* HIDGamepadRumble.swift */; };
 		DEC0DE2026091900000000DD /* ControllerForwarder+HID.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEC0DE2026091900000000DE /* ControllerForwarder+HID.swift */; };
+		DEC0DE202612130000000001 /* SteamTritonProtocol.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEC0DE202612130000000002 /* SteamTritonProtocol.swift */; };
+		DEC0DE202612130000000003 /* SteamTritonDevice.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEC0DE202612130000000004 /* SteamTritonDevice.swift */; };
+		DEC0DE202612130000000005 /* SteamTritonManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEC0DE202612130000000006 /* SteamTritonManager.swift */; };
+		DEC0DE202612130000000007 /* ControllerForwarder+SteamTriton.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEC0DE202612130000000008 /* ControllerForwarder+SteamTriton.swift */; };
 		DEC0DE2026091900000000DF /* HIDGamepadCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEC0DE2026091900000000E0 /* HIDGamepadCard.swift */; };
 		DEC0DE2026091300000000B3 /* InputForwarder+CommandKeyUp.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEC0DE2026091300000000B4 /* InputForwarder+CommandKeyUp.swift */; };
 		4B4559555000000000000004 /* InputForwarder+Reconciliation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B4559555000000000000005 /* InputForwarder+Reconciliation.swift */; };
@@ -508,6 +512,7 @@
 		5EA320261010000000001501 /* IdentityKeychainCleanupTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EA320261010000000001502 /* IdentityKeychainCleanupTests.swift */; };
 		DEC0DE202610109900000007 /* ControllerBatteryMappingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEC0DE202610109900000008 /* ControllerBatteryMappingTests.swift */; };
 		DEC0DE202609233300000001 /* ControllerArrivalTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEC0DE202609233300000002 /* ControllerArrivalTests.swift */; };
+		DEC0DE202612130000000009 /* SteamTritonTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEC0DE20261213000000000A /* SteamTritonTests.swift */; };
 		DEC0DE202610101100000001 /* ControllerHapticsActuationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEC0DE202610101100000002 /* ControllerHapticsActuationTests.swift */; };
 		DEC0DE20261009000000CA01 /* InputRecordingBackend.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEC0DE20261009000000CA02 /* InputRecordingBackend.swift */; };
 		DEC0DE20261009000000CA03 /* FramePacerHandoffTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEC0DE20261009000000CA04 /* FramePacerHandoffTests.swift */; };
@@ -1215,6 +1220,10 @@
 		DEC0DE2026091900000000DA /* HIDGamepadManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Stream/HIDGamepad/HIDGamepadManager.swift"; sourceTree = "<group>"; };
 		DEC0DE2026091900000000DC /* HIDGamepadRumble.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Stream/HIDGamepad/HIDGamepadRumble.swift"; sourceTree = "<group>"; };
 		DEC0DE2026091900000000DE /* ControllerForwarder+HID.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Stream/ControllerForwarder+HID.swift"; sourceTree = "<group>"; };
+		DEC0DE202612130000000002 /* SteamTritonProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Stream/HIDGamepad/SteamTritonProtocol.swift"; sourceTree = "<group>"; };
+		DEC0DE202612130000000004 /* SteamTritonDevice.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Stream/HIDGamepad/SteamTritonDevice.swift"; sourceTree = "<group>"; };
+		DEC0DE202612130000000006 /* SteamTritonManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Stream/HIDGamepad/SteamTritonManager.swift"; sourceTree = "<group>"; };
+		DEC0DE202612130000000008 /* ControllerForwarder+SteamTriton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Stream/ControllerForwarder+SteamTriton.swift"; sourceTree = "<group>"; };
 		DEC0DE2026091900000000E0 /* HIDGamepadCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Stream/HIDGamepad/HIDGamepadCard.swift"; sourceTree = "<group>"; };
 		DEC0DE2026091300000000B4 /* InputForwarder+CommandKeyUp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Stream/InputForwarder+CommandKeyUp.swift"; sourceTree = "<group>"; };
 		4B4559555000000000000005 /* InputForwarder+Reconciliation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Stream/InputForwarder+Reconciliation.swift"; sourceTree = "<group>"; };
@@ -1394,6 +1403,7 @@
 		5EA320261010000000001502 /* IdentityKeychainCleanupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdentityKeychainCleanupTests.swift; sourceTree = "<group>"; };
 		DEC0DE202610109900000008 /* ControllerBatteryMappingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ControllerBatteryMappingTests.swift"; sourceTree = "<group>"; };
 		DEC0DE202609233300000002 /* ControllerArrivalTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ControllerArrivalTests.swift"; sourceTree = "<group>"; };
+		DEC0DE20261213000000000A /* SteamTritonTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SteamTritonTests.swift"; sourceTree = "<group>"; };
 		DEC0DE202610101100000002 /* ControllerHapticsActuationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ControllerHapticsActuationTests.swift"; sourceTree = "<group>"; };
 		DEC0DE20261009000000CA02 /* InputRecordingBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "InputRecordingBackend.swift"; sourceTree = "<group>"; };
 		DEC0DE20261009000000CA04 /* FramePacerHandoffTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "FramePacerHandoffTests.swift"; sourceTree = "<group>"; };
@@ -1910,6 +1920,10 @@
 				DEC0DE2026091900000000DA /* HIDGamepadManager.swift */,
 				DEC0DE2026091900000000DC /* HIDGamepadRumble.swift */,
 				DEC0DE2026091900000000DE /* ControllerForwarder+HID.swift */,
+				DEC0DE202612130000000002 /* SteamTritonProtocol.swift */,
+				DEC0DE202612130000000004 /* SteamTritonDevice.swift */,
+				DEC0DE202612130000000006 /* SteamTritonManager.swift */,
+				DEC0DE202612130000000008 /* ControllerForwarder+SteamTriton.swift */,
 				DEC0DE2026091900000000E0 /* HIDGamepadCard.swift */,
 				DEC0DE2026091300000000B4 /* InputForwarder+CommandKeyUp.swift */,
 				4B4559555000000000000005 /* InputForwarder+Reconciliation.swift */,
@@ -2274,6 +2288,7 @@
 				5EA320261010000000001502 /* IdentityKeychainCleanupTests.swift */,
 				DEC0DE202610109900000008 /* ControllerBatteryMappingTests.swift */,
 				DEC0DE202609233300000002 /* ControllerArrivalTests.swift */,
+				DEC0DE20261213000000000A /* SteamTritonTests.swift */,
 				DEC0DE202610101100000002 /* ControllerHapticsActuationTests.swift */,
 				DEC0DE20261009000000CA02 /* InputRecordingBackend.swift */,
 				B2D0C4A1E5F64C7DA1B3C9E1 /* ControllerChordHoldConflictTests.swift */,
@@ -2904,6 +2919,10 @@
 				DEC0DE2026091900000000D9 /* HIDGamepadManager.swift in Sources */,
 				DEC0DE2026091900000000DB /* HIDGamepadRumble.swift in Sources */,
 				DEC0DE2026091900000000DD /* ControllerForwarder+HID.swift in Sources */,
+				DEC0DE202612130000000001 /* SteamTritonProtocol.swift in Sources */,
+				DEC0DE202612130000000003 /* SteamTritonDevice.swift in Sources */,
+				DEC0DE202612130000000005 /* SteamTritonManager.swift in Sources */,
+				DEC0DE202612130000000007 /* ControllerForwarder+SteamTriton.swift in Sources */,
 				DEC0DE2026091900000000DF /* HIDGamepadCard.swift in Sources */,
 				DEC0DE2026091300000000B3 /* InputForwarder+CommandKeyUp.swift in Sources */,
 				4B4559555000000000000004 /* InputForwarder+Reconciliation.swift in Sources */,
@@ -3254,6 +3273,7 @@
 				5EA320261010000000001501 /* IdentityKeychainCleanupTests.swift in Sources */,
 				DEC0DE202610109900000007 /* ControllerBatteryMappingTests.swift in Sources */,
 				DEC0DE202609233300000001 /* ControllerArrivalTests.swift in Sources */,
+				DEC0DE202612130000000009 /* SteamTritonTests.swift in Sources */,
 				DEC0DE202610101100000001 /* ControllerHapticsActuationTests.swift in Sources */,
 				DEC0DE20261009000000CA01 /* InputRecordingBackend.swift in Sources */,
 				B2D0C4A1E5F64C7DA1B3C9E2 /* ControllerChordHoldConflictTests.swift in Sources */,

@@ -290,6 +290,7 @@ public final class InputForwarder {
     /// only do it once per connect. Keyed by GCController's hashable identity.
     /// Internal so the ControllerForwarder extension can read/write.
     var attachedHIDControllers: [UInt64: AttachedHIDController] = [:]
+    var attachedTritonControllers: [UInt64: AttachedTritonController] = [:]
     let dualSenseRouting = DualSenseRouting.shared
     var attachedControllers: [ObjectIdentifier: AttachedController] = [:]
 

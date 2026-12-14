@@ -217,4 +217,48 @@ extension EnetControlChannel {
         }
         onSetAdaptiveTriggers?(controllerNumber, eventFlags, typeLeft, typeRight, left, right)
     }
+
+    /// Parse SET_CONTROLLER_HAPTICS (0x5505) and hand the decoded effect to onSetControllerHaptics.
+    ///
+    /// Layout verified against moonlight-common-c ControlStream.c (`PTYPE_SET_CONTROLLER_HAPTICS`,
+    /// 27 bytes little-endian): controllerNumber(u16), target(u8), kind(u8), gainDb(i8),
+    /// intensity(u16), frequencyHz(u16), durationUs(i32), intervalUs(u32), repeatCount(u16),
+    /// lfoFrequencyHz(u16), lfoDepthPercent(u8), startFrequencyHz(u16), endFrequencyHz(u16), scriptId(u8).
+    func handleSetControllerHaptics(_ payload: [UInt8]) {
+        guard payload.count >= 27 else {
+            Diag.info("ENet SET_CONTROLLER_HAPTICS truncated (\(payload.count) bytes); dropped",
+                      Self.logCategory)
+            return
+        }
+        func u16(_ idx: Int) -> UInt16 { UInt16(payload[idx]) | (UInt16(payload[idx + 1]) << 8) }
+        func u32(_ idx: Int) -> UInt32 {
+            UInt32(payload[idx])
+                | (UInt32(payload[idx + 1]) << 8)
+                | (UInt32(payload[idx + 2]) << 16)
+                | (UInt32(payload[idx + 3]) << 24)
+        }
+        let controllerNumber = u16(0)
+        let effect = ControllerHapticEffect(
+            target: payload[2],
+            kind: payload[3],
+            gainDb: Int8(bitPattern: payload[4]),
+            intensity: u16(5),
+            frequencyHz: u16(7),
+            durationUs: Int32(bitPattern: u32(9)),
+            intervalUs: u32(13),
+            repeatCount: u16(17),
+            lfoFrequencyHz: u16(19),
+            lfoDepthPercent: payload[21],
+            startFrequencyHz: u16(22),
+            endFrequencyHz: u16(24),
+            scriptId: payload[26]
+        )
+        if !loggedFirstControllerHaptics {
+            loggedFirstControllerHaptics = true
+            Diag.info("first host controller haptics (0x5505): ctl=\(controllerNumber) "
+                + "target=0x\(String(effect.target, radix: 16)) kind=0x\(String(effect.kind, radix: 16))",
+                Self.logCategory)
+        }
+        onSetControllerHaptics?(controllerNumber, effect)
+    }
 }

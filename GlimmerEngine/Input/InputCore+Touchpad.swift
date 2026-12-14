@@ -5,18 +5,35 @@ import Foundation
 
 /// One tracked finger contact on a controller touchpad.
 package struct ControllerTouchpadFinger {
-    package init() {}
+    package init(touchpadIndex: UInt8 = 0) { self.touchpadIndex = touchpadIndex }
+    package var touchpadIndex: UInt8
     package var active = false
     package var pointerId: UInt32 = 0
     package var x: Float = 0   // last sent, host-space [0,1]
     package var y: Float = 0
+    package var pressure: Float = 0
+}
+
+/// Normalized host-space ([0, 1], top-left origin) contact for one trackpad on a dual-touchpad controller.
+package struct DualTouchpadContact: Equatable, Sendable {
+    package var touching: Bool
+    package var x: Float
+    package var y: Float
+    package var pressure: Float
+
+    package init(touching: Bool = false, x: Float = 0.5, y: Float = 0.5, pressure: Float = 0) {
+        self.touching = touching
+        self.x = x
+        self.y = y
+        self.pressure = pressure
+    }
 }
 
 /// Per-slot touchpad finger state (primary + secondary contact).
 package struct ControllerTouchpadState {
     package init() {}
-    package var primary = ControllerTouchpadFinger()
-    package var secondary = ControllerTouchpadFinger()
+    package var primary = ControllerTouchpadFinger(touchpadIndex: 0)
+    package var secondary = ControllerTouchpadFinger(touchpadIndex: 0)
 }
 
 extension InputCore {
@@ -35,6 +52,23 @@ extension InputCore {
         touchpadStates[slot] = state
     }
 
+    /// Forward independent left (index 0) and right (index 1) trackpad contacts for dual-touchpad controllers.
+    package func forwardDualTouchpad(slot: UInt8, left: DualTouchpadContact, right: DualTouchpadContact) {
+        lock.lock(); defer { lock.unlock() }
+        forwardDualTouchpadLocked(slot: slot, left: left, right: right)
+    }
+
+    package func forwardDualTouchpadLocked(slot: UInt8, left: DualTouchpadContact, right: DualTouchpadContact) {
+        guard snapshot.ready, snapshot.focused, snapshot.controllersAnnounced,
+              !chordSlots.contains(slot), flushReleases(), flushControllerArrivals() else { return }
+        var state = touchpadStates[slot] ?? ControllerTouchpadState()
+        state.primary.touchpadIndex = 0
+        state.secondary.touchpadIndex = 1
+        updateContact(&state.primary, contact: left, slot: slot)
+        updateContact(&state.secondary, contact: right, slot: slot)
+        touchpadStates[slot] = state
+    }
+
     package func releaseControllerTouches(slot: UInt8? = nil) {
         lock.lock(); defer { lock.unlock() }
         for key in Array(touchpadStates.keys) where slot == nil || slot == key {
@@ -50,32 +84,42 @@ extension InputCore {
         let touching = rawX != 0 || rawY != 0
         // GameController: x ∈ [-1,1] left→right, y ∈ [-1,1] bottom→top.
         // Host touch space: [0,1] with a top-left origin, so flip Y.
-        let nx = (rawX + 1) / 2
-        let ny = (1 - rawY) / 2
+        let contact = DualTouchpadContact(touching: touching, x: (rawX + 1) / 2, y: (1 - rawY) / 2,
+                                          pressure: touching ? 1.0 : 0)
+        updateContact(&finger, contact: contact, slot: slot)
+    }
 
-        if touching, !finger.active {
+    private func updateContact(_ finger: inout ControllerTouchpadFinger,
+                               contact: DualTouchpadContact, slot: UInt8) {
+        let nx = min(max(contact.x, 0), 1)
+        let ny = min(max(contact.y, 0), 1)
+        let pressure = min(max(contact.pressure, 0), 1)
+
+        if contact.touching, !finger.active {
             guard flushReleases() else { return }
             let pointerId = nextTouchPointerId
             let rc = backend?.sendControllerTouch(
                 num: slot, eventType: UInt8(StreamProtocol.LI_TOUCH_EVENT_DOWN),
-                touchpadIndex: 0, pointerId: pointerId, x: nx, y: ny, pressure: 1.0) ?? -2
+                touchpadIndex: finger.touchpadIndex, pointerId: pointerId,
+                x: nx, y: ny, pressure: pressure) ?? -2
             record("LiSendControllerTouchEvent2(down)", rc)
             guard rc == 0 else { return }
             finger.active = true
             finger.pointerId = pointerId
             nextTouchPointerId &+= 1
             if nextTouchPointerId == 0 { nextTouchPointerId = 1 }
-            finger.x = nx; finger.y = ny
-        } else if touching, finger.active {
+            finger.x = nx; finger.y = ny; finger.pressure = pressure
+        } else if contact.touching, finger.active {
             guard flushReleases() else { return }
-            if nx != finger.x || ny != finger.y {
+            if nx != finger.x || ny != finger.y || pressure != finger.pressure {
                 let rc = backend?.sendControllerTouch(
                     num: slot, eventType: UInt8(StreamProtocol.LI_TOUCH_EVENT_MOVE),
-                    touchpadIndex: 0, pointerId: finger.pointerId, x: nx, y: ny, pressure: 1.0) ?? -2
+                    touchpadIndex: finger.touchpadIndex, pointerId: finger.pointerId,
+                    x: nx, y: ny, pressure: pressure) ?? -2
                 record("LiSendControllerTouchEvent2(move)", rc)
-                if rc == 0 { finger.x = nx; finger.y = ny }
+                if rc == 0 { finger.x = nx; finger.y = ny; finger.pressure = pressure }
             }
-        } else if !touching, finger.active {
+        } else if !contact.touching, finger.active {
             endFinger(&finger, slot: slot)
         }
     }
@@ -93,7 +137,8 @@ extension InputCore {
             let finger = release.finger
             let result = backend?.sendControllerTouch(
                 num: release.slot, eventType: UInt8(StreamProtocol.LI_TOUCH_EVENT_UP),
-                touchpadIndex: 0, pointerId: finger.pointerId, x: finger.x, y: finger.y, pressure: 0) ?? -2
+                touchpadIndex: finger.touchpadIndex, pointerId: finger.pointerId,
+                x: finger.x, y: finger.y, pressure: 0) ?? -2
             record("LiSendControllerTouchEvent2(up)", result)
             guard result == 0 else { return false }
             pendingTouchReleases.removeFirst()
