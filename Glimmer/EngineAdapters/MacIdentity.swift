@@ -13,13 +13,37 @@ extension URL {
 }
 
 extension IdentityManager {
-    static let shared = IdentityManager()
+    static let shared = IdentityManager(defaultsSuite: nil, supportBase: nil)
     static let moonlightQtSuiteName = "com.moonlight-stream.Moonlight"
 
     init(defaultsSuite: String? = nil, supportBase: URL? = nil,
-         moonlightQtSuite: String = IdentityManager.moonlightQtSuiteName) {
-        self.init(defaultsSuite: defaultsSuite, storageRoot: { try URL.supportRoot(base: supportBase) },
-                  migrateIdentity: { try Self.adoptMoonlightQtIdentity(suite: moonlightQtSuite, currentID: $0) })
+         moonlightQtSuite: String = IdentityManager.moonlightQtSuiteName,
+         keychain: KeychainStore? = nil) {
+        let storageRoot: @Sendable () throws -> URL = { try URL.supportRoot(base: supportBase) }
+        let migrate: @Sendable (String?) throws -> AdoptedQtIdentity? = {
+            try Self.adoptMoonlightQtIdentity(suite: moonlightQtSuite, currentID: $0)
+        }
+        let resolvedKeychain: KeychainStore? = if let keychain {
+            keychain
+        } else if defaultsSuite == nil, supportBase == nil, !PersistentStorage.isTesting,
+                  KeychainStore.isDataProtectionAvailable() {
+            KeychainStore.system
+        } else {
+            nil
+        }
+        if let resolvedKeychain {
+            Logger(subsystem: "io.ugfugl.Glimmer", category: "Stream.Identity")
+                .notice("Using Data Protection Keychain for client identity")
+            self.init(keychain: resolvedKeychain, service: KeychainStore.macIdentityService,
+                      defaultsSuite: defaultsSuite, legacyStorageRoot: storageRoot,
+                      migrateIdentity: migrate)
+        } else {
+            if defaultsSuite == nil, supportBase == nil, !PersistentStorage.isTesting {
+                Logger(subsystem: "io.ugfugl.Glimmer", category: "Stream.Identity")
+                    .notice("Data Protection Keychain unavailable; using file store for client identity")
+            }
+            self.init(defaultsSuite: defaultsSuite, storageRoot: storageRoot, migrateIdentity: migrate)
+        }
     }
 
     func aesKey(forPIN pin: String, salt: Data) -> Data {
