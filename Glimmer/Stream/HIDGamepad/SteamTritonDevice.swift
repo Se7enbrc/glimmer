@@ -311,12 +311,13 @@ final class SteamTritonDevice: @unchecked Sendable {
     }
 
     private func sendFeatureReport(_ report: [UInt8]) {
-        guard report.count > 1 else { return }
+        guard !report.isEmpty else { return }
         let reportID = CFIndex(report[0])
         report.withUnsafeBufferPointer { buf in
             guard let base = buf.baseAddress else { return }
-            // macOS IOHIDDeviceSetReport expects the payload excluding the leading report ID byte.
-            _ = IOHIDDeviceSetReport(device, kIOHIDReportTypeFeature, reportID, base + 1, buf.count - 1)
+            // For numbered reports (reportID != 0), macOS IOHIDDeviceSetReport expects the full
+            // buffer INCLUDING the leading report ID byte (matching hidapi/mac/hid.c).
+            _ = IOHIDDeviceSetReport(device, kIOHIDReportTypeFeature, reportID, base, buf.count)
         }
     }
 
@@ -339,11 +340,12 @@ final class SteamTritonDevice: @unchecked Sendable {
     }
 
     private func sendOutputReport(_ report: [UInt8]) {
-        guard report.count > 1 else { return }
+        guard !report.isEmpty else { return }
         let reportID = CFIndex(report[0])
         report.withUnsafeBufferPointer { buf in
             guard let base = buf.baseAddress else { return }
-            _ = IOHIDDeviceSetReport(device, kIOHIDReportTypeOutput, reportID, base + 1, buf.count - 1)
+            // Numbered HID output reports (0x80..0x85) include the leading report ID byte.
+            _ = IOHIDDeviceSetReport(device, kIOHIDReportTypeOutput, reportID, base, buf.count)
         }
     }
 }
