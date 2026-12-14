@@ -16,6 +16,7 @@ import secrets
 import shutil
 import ssl
 import subprocess
+import sys
 
 artifact = importlib.import_module('ios-testflight-artifact')
 
@@ -114,6 +115,8 @@ def credentials(team):
     previous = re.findall(r'"([^"\n]+)"', previous)
     (root / 'keychains.json').write_text(json.dumps(previous))
     run(['security', 'list-keychains', '-d', 'user', '-s', str(keychain), *previous])
+    if not previous:
+        run(['security', 'default-keychain', '-d', 'user', '-s', str(keychain)])
     profiles = Path.home() / 'Library/Developer/Xcode/UserData/Provisioning Profiles'
     profiles.mkdir(parents=True, exist_ok=True)
     installed = profiles / f"{profile['UUID']}.mobileprovision"
@@ -179,7 +182,8 @@ def verify_signed_app(app, expected, team):
             or entitlements.get('application-identifier') != f'{team}.{artifact.BUNDLE}'
             or entitlements.get('com.apple.developer.team-identifier') != team):
         raise ValueError('exported application has unexpected signing entitlements')
-    profile = run(['security', 'cms', '-D', '-i', str(app / 'embedded.mobileprovision')])
+    profile = run(['security', 'cms', '-D', '-k', str(private_root() / 'signing.keychain-db'),
+                   '-i', str(app / 'embedded.mobileprovision')])
     validate_profile(plistlib.loads(profile.stdout), team)
 
 
@@ -208,8 +212,15 @@ def export(archive, output, expected):
         validate_export_options(options, team)
         options_path = private_root() / 'ExportOptions.plist'
         options_path.write_bytes(plistlib.dumps(options))
-        run(['xcodebuild', '-exportArchive', '-archivePath', str(archive),
-             '-exportPath', str(output), '-exportOptionsPlist', str(options_path)])
+        try:
+            run(['xcodebuild', '-exportArchive', '-archivePath', str(archive),
+                 '-exportPath', str(output), '-exportOptionsPlist', str(options_path)])
+        except subprocess.CalledProcessError as error:
+            combined = ((error.stderr or b'') + b'\n' + (error.stdout or b'')).decode('utf-8', 'replace')
+            lines = [line.strip()[:200] for line in combined.splitlines() if line.strip()][-15:]
+            for line in lines:
+                print(f'xcodebuild: {line}', file=sys.stderr)
+            raise
         ipas = list(output.glob('*.ipa'))
         if len(ipas) != 1 or ipas[0].name != f'{artifact.APP_NAME}.ipa':
             raise ValueError('export must produce exactly the Glimmer ipa')
