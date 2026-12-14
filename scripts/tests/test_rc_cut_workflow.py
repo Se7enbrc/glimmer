@@ -29,9 +29,8 @@ class RCCutWorkflowTests(FixtureTestCase):
         env.update(overrides)
         return run_fixture(["/bin/bash", "-euo", "pipefail", "-c", shell], env=env).returncode
 
-    def test_both_main_tooling_triggers_pass(self):
-        for event in ("pull_request_target", "workflow_run"):
-            self.assertEqual(self.guard(GITHUB_EVENT_NAME=event), 0)
+    def test_main_tooling_trigger_passes(self):
+        self.assertEqual(self.guard(GITHUB_EVENT_NAME="workflow_run"), 0)
 
     def test_missing_or_untrusted_context_stops_before_token(self):
         for key, value in (("GITHUB_REF", "refs/heads/feature"), ("DEFAULT_BRANCH", "feature"),
@@ -39,6 +38,7 @@ class RCCutWorkflowTests(FixtureTestCase):
                             "Se7enbrc/glimmer/.github/workflows/release-candidate.yml@refs/heads/pr"),
                            ("GITHUB_REPOSITORY", "fork/glimmer"), ("TRIGGER_REPOSITORY", "fork/glimmer"),
                            ("TRIGGER_REPOSITORY", ""), ("GITHUB_EVENT_NAME", "workflow_dispatch"),
+                           ("GITHUB_EVENT_NAME", "pull_request_target"),
                            ("GITHUB_WORKFLOW_REF", "")):
             with self.subTest(key=key, value=value):
                 self.assertNotEqual(self.guard(**{key: value}), 0)
