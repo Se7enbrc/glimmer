@@ -95,7 +95,7 @@ def credentials(team):
     root.mkdir(mode=0o700)
     secret_file('IOS_DISTRIBUTION_P12_BASE64', root / 'distribution.p12')
     secret_file('IOS_APP_STORE_PROFILE_BASE64', root / 'profile.mobileprovision')
-    keychain = root / 'signing.keychain-db'
+    keychain = (root / 'signing.keychain-db').resolve()
     password = secrets.token_hex(32)
     run(['security', 'create-keychain', '-p', password, str(keychain)])
     run(['security', 'set-keychain-settings', '-lut', '3600', str(keychain)])
@@ -114,9 +114,14 @@ def credentials(team):
     previous = run(['security', 'list-keychains', '-d', 'user']).stdout.decode()
     previous = re.findall(r'"([^"\n]+)"', previous)
     (root / 'keychains.json').write_text(json.dumps(previous))
+    prev_default = subprocess.run(['security', 'default-keychain', '-d', 'user'],
+                                  capture_output=True, text=True, timeout=30)
+    if prev_default.returncode == 0:
+        matched = re.findall(r'"([^"\n]+)"', prev_default.stdout)
+        if matched:
+            (root / 'default-keychain.txt').write_text(matched[0])
     run(['security', 'list-keychains', '-d', 'user', '-s', str(keychain), *previous])
-    if not previous:
-        run(['security', 'default-keychain', '-d', 'user', '-s', str(keychain)])
+    run(['security', 'default-keychain', '-d', 'user', '-s', str(keychain)])
     profiles = Path.home() / 'Library/Developer/Xcode/UserData/Provisioning Profiles'
     profiles.mkdir(parents=True, exist_ok=True)
     installed = profiles / f"{profile['UUID']}.mobileprovision"
@@ -149,7 +154,14 @@ def cleanup():
                 saved.unlink()
         except (OSError, ValueError):
             failures.append('keychain search list restoration')
-    keychain = root / 'signing.keychain-db'
+    saved_default = root / 'default-keychain.txt'
+    if saved_default.exists():
+        try:
+            if attempt(['security', 'default-keychain', '-d', 'user', '-s', saved_default.read_text().strip()]):
+                saved_default.unlink()
+        except (OSError, ValueError):
+            failures.append('default keychain restoration')
+    keychain = (root / 'signing.keychain-db').resolve()
     if keychain.exists():
         attempt(['security', 'delete-keychain', str(keychain)])
     installed = root / 'installed-profile.txt'
@@ -220,6 +232,11 @@ def export(archive, output, expected):
             lines = [line.strip()[:200] for line in combined.splitlines() if line.strip()][-15:]
             for line in lines:
                 print(f'xcodebuild: {line}', file=sys.stderr)
+            ident = subprocess.run(['security', 'find-identity', '-v', '-p', 'codesigning'],
+                                   capture_output=True, text=True, timeout=30)
+            summary = [line.strip() for line in ident.stdout.splitlines() if 'valid identities found' in line]
+            if summary:
+                print(f'default-search-list: {summary[-1]}', file=sys.stderr)
             raise
         ipas = list(output.glob('*.ipa'))
         if len(ipas) != 1 or ipas[0].name != f'{artifact.APP_NAME}.ipa':
