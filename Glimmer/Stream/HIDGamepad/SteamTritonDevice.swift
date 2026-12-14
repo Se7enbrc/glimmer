@@ -99,7 +99,10 @@ final class SteamTritonDevice: @unchecked Sendable {
         HIDInputThread.shared.sync {
             guard let ptr = UnsafeRawPointer(bitPattern: address) else { return }
             let me = Unmanaged<SteamTritonDevice>.fromOpaque(ptr).takeUnretainedValue()
-            let rc = IOHIDDeviceOpen(me.device, IOOptionBits(kIOHIDOptionsTypeNone))
+            let seizeRC = IOHIDDeviceOpen(me.device, IOOptionBits(kIOHIDOptionsTypeSeizeDevice))
+            let rc = seizeRC == kIOReturnSuccess
+                ? seizeRC
+                : IOHIDDeviceOpen(me.device, IOOptionBits(kIOHIDOptionsTypeNone))
             guard rc == kIOReturnSuccess else {
                 me.lock.withLock {
                     me.opened = false
@@ -107,6 +110,9 @@ final class SteamTritonDevice: @unchecked Sendable {
                 }
                 Diag.notice("Steam Triton HID open failed (\(rc)) for \(me.name)", "Controller")
                 return
+            }
+            if seizeRC != kIOReturnSuccess {
+                Diag.info("Steam Triton HID seize refused (\(seizeRC)); opened shared for \(me.name)", "Controller")
             }
             IOHIDDeviceScheduleWithRunLoop(me.device, CFRunLoopGetCurrent(), CFRunLoopMode.commonModes.rawValue)
             IOHIDDeviceRegisterInputReportCallback(
