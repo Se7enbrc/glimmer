@@ -173,11 +173,17 @@ package enum FileIdentityStore {
 
 public actor IdentityManager {
 
+    struct LegacyMigration {
+        let storageRoot: @Sendable () throws -> URL
+        let defaults: UserDefaults?
+        let migrateIdentity: @Sendable (String?) throws -> AdoptedQtIdentity?
+    }
+
     enum Backing {
         case file(storageRoot: @Sendable () throws -> URL,
                   defaults: UserDefaults?,
                   migrateIdentity: @Sendable (String?) throws -> AdoptedQtIdentity?)
-        case keychain(store: KeychainStore, service: String, account: String)
+        case keychain(store: KeychainStore, service: String, account: String, legacy: LegacyMigration?)
     }
 
     let backing: Backing
@@ -206,7 +212,37 @@ public actor IdentityManager {
                 service: String = KeychainStore.identityService,
                 account: String = KeychainStore.identityAccount,
                 protectedDataAvailable: @escaping @Sendable () -> Bool = { true }) {
-        backing = .keychain(store: keychain, service: service, account: account)
+        backing = .keychain(store: keychain, service: service, account: account, legacy: nil)
+        self.protectedDataAvailable = protectedDataAvailable
+    }
+
+    public init(keychain: KeychainStore = .system,
+                service: String,
+                account: String = KeychainStore.identityAccount,
+                defaultsSuite: String? = nil,
+                legacySupportBase: URL,
+                protectedDataAvailable: @escaping @Sendable () -> Bool = { true }) {
+        self.init(keychain: keychain, service: service, account: account,
+                  defaultsSuite: defaultsSuite, legacyStorageRoot: { legacySupportBase },
+                  protectedDataAvailable: protectedDataAvailable, migrateIdentity: { _ in nil })
+    }
+
+    package init(keychain: KeychainStore,
+                 service: String,
+                 account: String = KeychainStore.identityAccount,
+                 defaultsSuite: String?,
+                 legacyStorageRoot: @escaping @Sendable () throws -> URL,
+                 protectedDataAvailable: @escaping @Sendable () -> Bool = { true },
+                 migrateIdentity: @escaping @Sendable (String?) throws -> AdoptedQtIdentity?,
+                 makeDefaults: @Sendable (String) -> UserDefaults? = { UserDefaults(suiteName: $0) }) {
+        let resolvedDefaults: UserDefaults? = if let defaultsSuite {
+            makeDefaults(defaultsSuite)
+        } else {
+            PersistentStorage.defaults
+        }
+        let legacy = LegacyMigration(storageRoot: legacyStorageRoot, defaults: resolvedDefaults,
+                                     migrateIdentity: migrateIdentity)
+        backing = .keychain(store: keychain, service: service, account: account, legacy: legacy)
         self.protectedDataAvailable = protectedDataAvailable
     }
 

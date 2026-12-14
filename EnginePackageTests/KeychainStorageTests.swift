@@ -95,6 +95,133 @@ struct KeychainStorageTests {
             try PinnedCertStore.store(pem: "", forHostID: "pc-1", keychain: keychain, service: service)
         }
     }
+
+    @Test("Data Protection Keychain query sets kSecUseDataProtectionKeychain and avoids legacy login keychain")
+    func dataProtectionQueryAttributes() {
+        let query = KeychainStore.dataProtectionQuery(service: KeychainStore.macIdentityService,
+                                                      account: KeychainStore.identityAccount)
+        #expect(query[kSecUseDataProtectionKeychain as String] as? Bool == true)
+        #expect(query[kSecClass as String] as? String == kSecClassGenericPassword as String)
+        #expect(query[kSecAttrService as String] as? String == KeychainStore.macIdentityService)
+        #expect(query[kSecAttrAccount as String] as? String == KeychainStore.identityAccount)
+    }
+
+    @Test("File-backed identity migrates into Data Protection Keychain and removes only identity files")
+    func identityMigratesFromFileStoreToKeychain() async throws {
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("glimmer-kc-mig-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let suiteName = "io.ugfugl.Glimmer.test.\(UUID().uuidString)"
+        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+
+        // Seed a legacy file-backed identity.
+        let fileManager = IdentityManager(defaultsSuite: suiteName, supportBase: tmp, protectedDataAvailable: { true })
+        let expectedUID = try await fileManager.uniqueID()
+        let expectedCert = try await fileManager.clientCertPEM()
+        let expectedKey = try await fileManager.clientKeyPEM()
+
+        // Plant an unrelated leftover file that Glimmer must never delete (#138).
+        let legacyLeftover = tmp.appendingPathComponent("Glimmer/identity.keychain")
+        try Data("keep-me".utf8).write(to: legacyLeftover)
+
+        // Migrate into Keychain.
+        let keychain = KeychainStore.inMemory()
+        let migrated = IdentityManager(keychain: keychain, service: KeychainStore.macIdentityService,
+                                       defaultsSuite: suiteName, legacySupportBase: tmp)
+        #expect(try await migrated.uniqueID() == expectedUID)
+        #expect(try await migrated.clientCertPEM() == expectedCert)
+        #expect(try await migrated.clientKeyPEM() == expectedKey)
+
+        // Subsequent load with no legacy path reads straight from Keychain.
+        let pureKeychain = IdentityManager(keychain: keychain, service: KeychainStore.macIdentityService)
+        #expect(try await pureKeychain.uniqueID() == expectedUID)
+        #expect(try await pureKeychain.clientCertPEM() == expectedCert)
+        #expect(try await pureKeychain.clientKeyPEM() == expectedKey)
+
+        // The 3 FileIdentityStore files were removed after verified readback, while unrelated files remain.
+        #expect(try FileIdentityStore.read(account: IdentityManager.accountCert, base: tmp) == nil)
+        #expect(try FileIdentityStore.read(account: IdentityManager.accountKey, base: tmp) == nil)
+        #expect(try FileIdentityStore.read(account: IdentityManager.accountUID, base: tmp) == nil)
+        #expect(FileManager.default.fileExists(atPath: legacyLeftover.path))
+    }
+
+    @Test("Keychain write failure during identity migration preserves legacy files on disk")
+    func identityMigrationWriteFailurePreservesLegacyFiles() async throws {
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("glimmer-kc-fail-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let suiteName = "io.ugfugl.Glimmer.test.\(UUID().uuidString)"
+        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+
+        let fileManager = IdentityManager(defaultsSuite: suiteName, supportBase: tmp, protectedDataAvailable: { true })
+        _ = try await fileManager.uniqueID()
+
+        let failure = KeychainStorageError(status: errSecInteractionNotAllowed, operation: "add")
+        let failingKeychain = KeychainStore(
+            read: { _, _ in nil },
+            add: { _, _, _ in throw failure },
+            upsert: { _, _, _ in throw failure },
+            delete: { _, _ in })
+        let migrated = IdentityManager(keychain: failingKeychain, service: KeychainStore.macIdentityService,
+                                       defaultsSuite: suiteName, legacySupportBase: tmp)
+        await #expect(throws: failure) { try await migrated.uniqueID() }
+
+        // Legacy files must still be intact for retry.
+        #expect(try FileIdentityStore.read(account: IdentityManager.accountCert, base: tmp) != nil)
+        #expect(try FileIdentityStore.read(account: IdentityManager.accountKey, base: tmp) != nil)
+        #expect(try FileIdentityStore.read(account: IdentityManager.accountUID, base: tmp) != nil)
+    }
+
+    @Test("Pinned certs migrate from file store to Keychain, clean up legacy copy, and survive write failure")
+    func pinnedCertMigrationAndFallback() throws {
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("glimmer-pin-mig-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        let suiteName = "io.ugfugl.Glimmer.test.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+
+        // Seed legacy file pin.
+        try PinnedCertStore.store(pem: "LEGACY-PEM", forHostID: "pc-mig", defaults: defaults, base: tmp,
+                                  protectedDataAvailable: { true })
+
+        // If Keychain write fails, load still returns legacy PEM and keeps legacy file intact.
+        let writeFail = KeychainStorageError(status: errSecInteractionNotAllowed, operation: "add")
+        let failingStore = KeychainStore(
+            read: { _, _ in nil },
+            add: { _, _, _ in throw writeFail },
+            upsert: { _, _, _ in throw writeFail },
+            delete: { _, _ in })
+        #expect(try PinnedCertStore.load(forHostID: "pc-mig", keychain: failingStore,
+                                         service: KeychainStore.macPinnedHostsService,
+                                         legacyDefaults: defaults, legacyBase: tmp) == "LEGACY-PEM")
+        #expect(try PinnedCertStore.load(forHostID: "pc-mig", defaults: defaults, base: tmp,
+                                         protectedDataAvailable: { true }) == "LEGACY-PEM")
+
+        // When Keychain succeeds, legacy file is migrated and cleaned up.
+        let keychain = KeychainStore.inMemory()
+        #expect(try PinnedCertStore.load(forHostID: "pc-mig", keychain: keychain,
+                                         service: KeychainStore.macPinnedHostsService,
+                                         legacyDefaults: defaults, legacyBase: tmp) == "LEGACY-PEM")
+        #expect(try PinnedCertStore.load(forHostID: "pc-mig", keychain: keychain,
+                                         service: KeychainStore.macPinnedHostsService) == "LEGACY-PEM")
+        #expect(try PinnedCertStore.load(forHostID: "pc-mig", defaults: defaults, base: tmp,
+                                         protectedDataAvailable: { true }) == nil)
+
+        // Store removes any stale legacy pin; delete removes from both Keychain and legacy.
+        try PinnedCertStore.store(pem: "STALE-PEM", forHostID: "pc-mig", defaults: defaults, base: tmp,
+                                  protectedDataAvailable: { true })
+        try PinnedCertStore.store(pem: "NEW-PEM", forHostID: "pc-mig", keychain: keychain,
+                                  service: KeychainStore.macPinnedHostsService,
+                                  legacyDefaults: defaults, legacyBase: tmp)
+        #expect(try PinnedCertStore.load(forHostID: "pc-mig", keychain: keychain,
+                                         service: KeychainStore.macPinnedHostsService) == "NEW-PEM")
+        #expect(try PinnedCertStore.load(forHostID: "pc-mig", defaults: defaults, base: tmp,
+                                         protectedDataAvailable: { true }) == nil)
+
+        try PinnedCertStore.delete(forHostID: "pc-mig", keychain: keychain,
+                                   service: KeychainStore.macPinnedHostsService,
+                                   legacyDefaults: defaults, legacyBase: tmp)
+        #expect(try PinnedCertStore.load(forHostID: "pc-mig", keychain: keychain,
+                                         service: KeychainStore.macPinnedHostsService) == nil)
+    }
 }
 
 private final class ManagedFlag: @unchecked Sendable {

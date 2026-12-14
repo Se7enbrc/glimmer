@@ -15,7 +15,8 @@ public struct KeychainStorageError: Error, Sendable, Equatable {
     }
 }
 
-/// Device-bound Keychain persistence for platforms without writable Application Support (tvOS).
+/// Device-bound Data Protection Keychain persistence (`kSecUseDataProtectionKeychain`)
+/// across macOS, iOS, and tvOS. Never touches the legacy macOS `login.keychain-db`.
 public struct KeychainStore: Sendable {
     public typealias Read = @Sendable (_ service: String, _ account: String) throws -> Data?
     public typealias Add = @Sendable (_ data: Data, _ service: String, _ account: String) throws -> Void
@@ -25,6 +26,10 @@ public struct KeychainStore: Sendable {
     public static let identityService = "io.ugfugl.Glimmer.tvos.identity"
     public static let identityAccount = "client-identity"
     public static let pinnedHostsService = "io.ugfugl.Glimmer.tvos.pinned-hosts"
+    public static let macIdentityService = "io.ugfugl.Glimmer.identity"
+    public static let macPinnedHostsService = "io.ugfugl.Glimmer.pinned-hosts"
+    public static let iosIdentityService = "io.ugfugl.Glimmer.ios.identity"
+    public static let iosPinnedHostsService = "io.ugfugl.Glimmer.ios.pinned-hosts"
 
     public let read: Read
     public let add: Add
@@ -38,15 +43,31 @@ public struct KeychainStore: Sendable {
         self.delete = delete
     }
 
+    /// Base query targeting the modern Data Protection Keychain (never legacy `login.keychain-db`).
+    package static func dataProtectionQuery(service: String, account: String) -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecUseDataProtectionKeychain as String: true
+        ]
+    }
+
+    /// True when the process is entitled to use the Data Protection Keychain.
+    /// Always true on iOS, tvOS, and Developer-ID-signed macOS builds with a provisioning profile;
+    /// false on unsigned ad-hoc macOS Debug builds or `swift test` (`errSecMissingEntitlement`).
+    public static func isDataProtectionAvailable() -> Bool {
+        var query = dataProtectionQuery(service: "io.ugfugl.Glimmer.probe", account: "entitlement-check")
+        query[kSecReturnAttributes as String] = false
+        let status = SecItemCopyMatching(query as CFDictionary, nil)
+        return status == errSecItemNotFound || status == errSecSuccess
+    }
+
     public static let system = KeychainStore(
         read: { service, account in
-            let query: [String: Any] = [
-                kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: service,
-                kSecAttrAccount as String: account,
-                kSecReturnData as String: true,
-                kSecMatchLimit as String: kSecMatchLimitOne
-            ]
+            var query = dataProtectionQuery(service: service, account: account)
+            query[kSecReturnData as String] = true
+            query[kSecMatchLimit as String] = kSecMatchLimitOne
             var result: AnyObject?
             let status = SecItemCopyMatching(query as CFDictionary, &result)
             if status == errSecItemNotFound { return nil }
@@ -59,13 +80,9 @@ public struct KeychainStore: Sendable {
             return data
         },
         add: { data, service, account in
-            let attributes: [String: Any] = [
-                kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: service,
-                kSecAttrAccount as String: account,
-                kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-                kSecValueData as String: data
-            ]
+            var attributes = dataProtectionQuery(service: service, account: account)
+            attributes[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            attributes[kSecValueData as String] = data
             let status = SecItemAdd(attributes as CFDictionary, nil)
             if status == errSecDuplicateItem {
                 throw IdentityStorageError.alreadyExists
@@ -75,11 +92,7 @@ public struct KeychainStore: Sendable {
             }
         },
         upsert: { data, service, account in
-            let query: [String: Any] = [
-                kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: service,
-                kSecAttrAccount as String: account
-            ]
+            let query = dataProtectionQuery(service: service, account: account)
             let update: [String: Any] = [
                 kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
                 kSecValueData as String: data
@@ -105,11 +118,7 @@ public struct KeychainStore: Sendable {
             }
         },
         delete: { service, account in
-            let query: [String: Any] = [
-                kSecClass as String: kSecClassGenericPassword,
-                kSecAttrService as String: service,
-                kSecAttrAccount as String: account
-            ]
+            let query = dataProtectionQuery(service: service, account: account)
             let status = SecItemDelete(query as CFDictionary)
             guard status == errSecSuccess || status == errSecItemNotFound else {
                 throw KeychainStorageError(status: status, operation: "delete")

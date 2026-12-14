@@ -76,7 +76,7 @@ public enum PinnedCertStore {
         defaults.removeObject(forKey: legacyDefaultsKey(for: hostID))
     }
 
-    // MARK: Keychain-backed pins (tvOS)
+    // MARK: Keychain-backed pins (Data Protection Keychain)
 
     public static func load(forHostID hostID: String, keychain: KeychainStore = .system,
                             service: String = KeychainStore.pinnedHostsService,
@@ -89,6 +89,33 @@ public enum PinnedCertStore {
         return pem
     }
 
+    /// Load from Data Protection Keychain first; if absent, migrate any legacy file/defaults pin
+    /// into Keychain and clean up the legacy copy only after verified readback.
+    public static func load(forHostID hostID: String, keychain: KeychainStore,
+                            service: String, legacyDefaults: UserDefaults, legacyBase: URL,
+                            protectedDataAvailable: () -> Bool = { true }) throws -> String? {
+        guard protectedDataAvailable() else { throw IdentityStorageError.unavailable }
+        if let existing = try load(forHostID: hostID, keychain: keychain, service: service,
+                                   protectedDataAvailable: protectedDataAvailable) {
+            return existing
+        }
+        guard let legacy = try loadAvailable(forHostID: hostID, defaults: legacyDefaults, base: legacyBase,
+                                             protectedDataAvailable: protectedDataAvailable) else {
+            return nil
+        }
+        let encoded = Data(legacy.utf8)
+        do {
+            try keychain.upsert(encoded, service, hostID)
+            if try keychain.read(service, hostID) == encoded {
+                try? delete(forHostID: hostID, defaults: legacyDefaults, base: legacyBase,
+                            protectedDataAvailable: protectedDataAvailable)
+            }
+        } catch {
+            // Retain legacy pin on Keychain write failure so this connection authenticates and retries later.
+        }
+        return legacy
+    }
+
     public static func store(pem: String, forHostID hostID: String, keychain: KeychainStore = .system,
                              service: String = KeychainStore.pinnedHostsService,
                              protectedDataAvailable: () -> Bool = { true }) throws {
@@ -99,11 +126,29 @@ public enum PinnedCertStore {
         try keychain.upsert(Data(pem.utf8), service, hostID)
     }
 
+    public static func store(pem: String, forHostID hostID: String, keychain: KeychainStore,
+                             service: String, legacyDefaults: UserDefaults, legacyBase: URL,
+                             protectedDataAvailable: () -> Bool = { true }) throws {
+        try store(pem: pem, forHostID: hostID, keychain: keychain, service: service,
+                  protectedDataAvailable: protectedDataAvailable)
+        try? delete(forHostID: hostID, defaults: legacyDefaults, base: legacyBase,
+                    protectedDataAvailable: protectedDataAvailable)
+    }
+
     public static func delete(forHostID hostID: String, keychain: KeychainStore = .system,
                               service: String = KeychainStore.pinnedHostsService,
                               protectedDataAvailable: () -> Bool = { true }) throws {
         guard protectedDataAvailable() else { throw IdentityStorageError.unavailable }
         try keychain.delete(service, hostID)
+    }
+
+    public static func delete(forHostID hostID: String, keychain: KeychainStore,
+                              service: String, legacyDefaults: UserDefaults, legacyBase: URL,
+                              protectedDataAvailable: () -> Bool = { true }) throws {
+        guard protectedDataAvailable() else { throw IdentityStorageError.unavailable }
+        try keychain.delete(service, hostID)
+        try delete(forHostID: hostID, defaults: legacyDefaults, base: legacyBase,
+                   protectedDataAvailable: protectedDataAvailable)
     }
 
     /// Legacy UserDefaults key, kept only for the read-side migration

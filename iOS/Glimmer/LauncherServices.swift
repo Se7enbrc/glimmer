@@ -47,19 +47,37 @@ final class LauncherServices {
     let protectedData: ProtectedDataState
     private let defaults: UserDefaults
     private let base: URL
+    private let keychain: KeychainStore?
     private let identity: IdentityManager
     private let deviceName: String
     private static let savedKey = "ios.savedPCs"
     private static let lastConnectedKey = "ios.lastConnectedPCID"
 
     init(defaults: UserDefaults = PersistentStorage.defaults, base: URL, protectedData: ProtectedDataState,
-         deviceName: String = UIDevice.current.name) {
+         deviceName: String = UIDevice.current.name,
+         keychain: KeychainStore? = nil) {
         self.defaults = defaults
         self.base = base
         self.protectedData = protectedData
         self.deviceName = deviceName
-        identity = IdentityManager(defaultsSuite: nil, supportBase: base,
-                                   protectedDataAvailable: { protectedData.read() })
+        let activeKeychain: KeychainStore? = if let keychain {
+            keychain
+        } else if defaults === PersistentStorage.defaults, KeychainStore.isDataProtectionAvailable() {
+            KeychainStore.system
+        } else {
+            nil
+        }
+        self.keychain = activeKeychain
+        if let activeKeychain {
+            identity = IdentityManager(keychain: activeKeychain,
+                                       service: KeychainStore.iosIdentityService,
+                                       defaultsSuite: nil,
+                                       legacySupportBase: base,
+                                       protectedDataAvailable: { protectedData.read() })
+        } else {
+            identity = IdentityManager(defaultsSuite: nil, supportBase: base,
+                                       protectedDataAvailable: { protectedData.read() })
+        }
     }
 
     func savedPCs() throws -> [SavedPC] {
@@ -77,8 +95,15 @@ final class LauncherServices {
         let remaining = try savedPCs().filter { $0.id != id }
         let encoded = try JSONEncoder().encode(remaining)
         // Keep the PC listed if its trust cannot be removed, so recovery can be retried.
-        try PinnedCertStore.delete(forHostID: id, defaults: defaults, base: base,
-                                   protectedDataAvailable: { protectedData.read() })
+        if let keychain {
+            try PinnedCertStore.delete(forHostID: id, keychain: keychain,
+                                       service: KeychainStore.iosPinnedHostsService,
+                                       legacyDefaults: defaults, legacyBase: base,
+                                       protectedDataAvailable: { protectedData.read() })
+        } else {
+            try PinnedCertStore.delete(forHostID: id, defaults: defaults, base: base,
+                                       protectedDataAvailable: { protectedData.read() })
+        }
         defaults.set(encoded, forKey: Self.savedKey)
         TouchLayoutStore(defaults: defaults).forget(pcID: id)
         if defaults.string(forKey: Self.lastConnectedKey) == id {
@@ -158,8 +183,15 @@ final class LauncherServices {
         guard try loadPin(paired.uniqueId) == nil else { throw Failure.missingPin }
         // Recovery must be available even if the app list or pin write fails afterward.
         _ = try savePC(paired)
-        try PinnedCertStore.store(pem: pem, forHostID: paired.uniqueId, defaults: defaults, base: base,
-                                 protectedDataAvailable: { protectedData.read() })
+        if let keychain {
+            try PinnedCertStore.store(pem: pem, forHostID: paired.uniqueId, keychain: keychain,
+                                      service: KeychainStore.iosPinnedHostsService,
+                                      legacyDefaults: defaults, legacyBase: base,
+                                      protectedDataAvailable: { protectedData.read() })
+        } else {
+            try PinnedCertStore.store(pem: pem, forHostID: paired.uniqueId, defaults: defaults, base: base,
+                                      protectedDataAvailable: { protectedData.read() })
+        }
         return PreparedPC(network: pc.network, server: paired)
     }
 
@@ -181,8 +213,14 @@ final class LauncherServices {
     }
 
     private func loadPin(_ id: String) throws -> String? {
-        try PinnedCertStore.load(forHostID: id, defaults: defaults, base: base,
-                                protectedDataAvailable: { protectedData.read() })
+        if let keychain {
+            return try PinnedCertStore.load(forHostID: id, keychain: keychain,
+                                            service: KeychainStore.iosPinnedHostsService,
+                                            legacyDefaults: defaults, legacyBase: base,
+                                            protectedDataAvailable: { protectedData.read() })
+        }
+        return try PinnedCertStore.load(forHostID: id, defaults: defaults, base: base,
+                                        protectedDataAvailable: { protectedData.read() })
     }
 
     private func makeNetwork(_ server: ServerInfo) -> NetworkClient {
