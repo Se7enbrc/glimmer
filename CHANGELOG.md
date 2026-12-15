@@ -11,6 +11,11 @@
 - Fix controller battery failure logging across consecutive streams and guard
   Mac input-thread timing setup.
 
+- Fix Apple TV disconnecting before stream teardown finishes and leave the game
+  running on Disconnect so resuming works without restarting the app.
+
+- Avoid duplicate cancellation on timed-out control-channel connections.
+
 ## 2026.11.1
 
 - Windowed streams show the picture edge-to-edge, with native window buttons on
