@@ -24,6 +24,8 @@ final class StreamSessionModel {
     private(set) var controllerConnected = false
     private(set) var canStart = true
     private(set) var diagnosticCode: String?
+    private(set) var quittingGame = false
+    private(set) var shouldDismiss = false
     var presentationEnded: (() -> Void)?
     var inputFocused: Bool { phase == .streaming && !controlsVisible && controllerConnected }
     nonisolated let launch: StreamLaunch
@@ -38,7 +40,7 @@ final class StreamSessionModel {
     private var endingCode: String?
     private var hasReceivedVideo = false
     private var stopRequested = false
-    private var quittingGame = false
+    private var dismissWhenStopped = false
 
     init(launch: StreamLaunch,
          makePlayback: @escaping @MainActor (StreamLaunch, StreamSurfaceView,
@@ -128,12 +130,14 @@ final class StreamSessionModel {
         guard stopTask == nil, !phase.isEnded, let quit = playback?.quit else { return }
         quittingGame = true
         stopRequested = true
+        dismissWhenStopped = true
         phase = .stopping
         synchronizeInputFocus()
         stopTask = Task {
             do {
                 try await quit()
             } catch {
+                dismissWhenStopped = false
                 endingMessage = StreamFailureCopy.quitUnconfirmed(launch.appName, pc: launch.pcName)
             }
             quittingGame = false
@@ -143,6 +147,7 @@ final class StreamSessionModel {
     }
 
     func disconnect() {
+        dismissWhenStopped = true
         stop()
     }
 
@@ -209,6 +214,7 @@ final class StreamSessionModel {
         }
         diagnosticCode = endingCode
         phase = .ended(endingMessage ?? "Disconnected from \(launch.pcName).")
+        if dismissWhenStopped { shouldDismiss = true }
         presentationEnded?()
         controllerConnected = false
         hasReceivedVideo = false

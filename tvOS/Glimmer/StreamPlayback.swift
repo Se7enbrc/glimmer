@@ -60,7 +60,7 @@ struct StreamPlayback {
                 bandwidth.stop()
             })
         let (session, input) = StreamSession.make(media: media, network: launch.network,
-                                                  hostDisposition: StreamHostDisposition(leaveGamesRunning: false),
+                                                  hostDisposition: StreamHostDisposition(leaveGamesRunning: true),
                                                   bandwidthInputs: bandwidth.inputs, adaptiveBandwidth: false)
         input.setStopChord(.menuOptionsShoulders)
         input.setControllerMenuOpensControls(true)
@@ -80,7 +80,7 @@ struct StreamPlayback {
                 bandwidth.stop()
                 throw error
             }
-        }, stop: { @MainActor in lifetime.stop(); await session.stop() },
+        }, stop: { @MainActor in lifetime.stop(); await session.disconnectLeavingGameRunning() },
            quit: { @MainActor in
                lifetime.stop()
                await session.disconnectLeavingGameRunning()

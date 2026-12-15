@@ -26,9 +26,12 @@ struct StreamView: View {
         .onExitCommand {
             if model.phase.isEnded {
                 onDismiss()
-            } else {
+            } else if model.phase != .stopping {
                 model.toggleControls()
             }
+        }
+        .onChange(of: model.shouldDismiss) { _, dismiss in
+            if dismiss { onDismiss() }
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             model.availabilityChanged(active: phase == .active)
@@ -46,6 +49,8 @@ struct StreamView: View {
             labeledNotice("Connecting to \(model.launch.pcName)…")
         case .reconnecting:
             labeledNotice("Reconnecting to \(model.launch.pcName)…")
+        case .stopping:
+            labeledNotice(model.quittingGame ? "Quitting \(model.launch.appName)…" : "Disconnecting…")
         case .ended(let message):
             VStack(spacing: 24) {
                 Text(message)
@@ -73,7 +78,7 @@ struct StreamView: View {
 
     @ViewBuilder
     private var controlOverlay: some View {
-        if model.controlsVisible, !model.phase.isEnded {
+        if model.controlsVisible, !model.phase.isEnded, model.phase != .stopping {
             VStack {
                 Spacer()
                 HStack(spacing: 24) {
@@ -82,11 +87,9 @@ struct StreamView: View {
                     }
                     Button("Disconnect") {
                         model.disconnect()
-                        onDismiss()
                     }
                     Button("Quit \(model.launch.appName)") {
                         model.quitGame()
-                        onDismiss()
                     }
                 }
                 .font(.title3)
