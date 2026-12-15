@@ -115,7 +115,7 @@ class TestFlightTests(FixtureTestCase):
         head = subprocess.CompletedProcess([], 0, stdout=ENV['EXPECTED_SHA'])
         for flavour in ('beta', 'production'):
             with self.subTest(flavour=flavour), patch.object(cli.subprocess, 'run', return_value=head) as run, \
-                    patch.object(cli, 'toolchain', return_value='Xcode 26.6'), \
+                    patch.object(cli, 'toolchain', return_value='Xcode 27.2'), \
                     patch.object(artifact, 'validate_archive'):
                 cli.archive(source, self.root / 'archive', {**self.expected, 'IOS_FLAVOUR': flavour})
             command = run.call_args.args[0]
