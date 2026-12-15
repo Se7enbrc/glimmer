@@ -107,3 +107,37 @@ func failureDiagnosticCodes() {
     #expect(model.phase.isEnded)
     #expect(model.diagnosticCode == "stage-rtsp (-5)")
 }
+
+@MainActor
+@Test("Disconnect waits for playback teardown to complete before dismissing")
+func disconnectWaitsForTeardownBeforeDismissing() async {
+    let sessionID = UUID()
+    let (stopStarted, markStarted) = AsyncStream.makeStream(of: Void.self)
+    let (stopGate, releaseStop) = AsyncStream.makeStream(of: Void.self)
+    let playback = StreamPlayback(
+        id: sessionID,
+        events: AsyncStream { _ in },
+        start: {},
+        stop: {
+            markStarted.yield()
+            markStarted.finish()
+            var iterator = stopGate.makeAsyncIterator()
+            _ = await iterator.next()
+        }
+    )
+    let model = StreamSessionModel(launch: controlsLaunch(), makePlayback: { _, _, _ in playback })
+    model.start(surface: StreamSurfaceView())
+    model.receive(StreamSession.Update(sessionID: sessionID, attemptID: UUID(), event: .firstFrame))
+
+    model.disconnect()
+    #expect(model.phase == .stopping)
+    #expect(!model.shouldDismiss)
+
+    var startedIterator = stopStarted.makeAsyncIterator()
+    _ = await startedIterator.next()
+    #expect(!model.shouldDismiss)
+
+    releaseStop.finish()
+    while !model.phase.isEnded { await Task.yield() }
+    #expect(model.shouldDismiss)
+}
