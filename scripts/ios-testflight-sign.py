@@ -15,8 +15,9 @@ import re
 import secrets
 import shutil
 import ssl
+import stat
 import subprocess
-import sys
+import zipfile
 
 artifact = importlib.import_module('ios-testflight-artifact')
 
@@ -213,6 +214,49 @@ def verify_exported_symbols(inspected, app_uuids):
         raise ValueError('exported symbols must be exactly the app binary UUIDs')
 
 
+def signing_entitlements(team):
+    return {
+        'application-identifier': f'{team}.{artifact.BUNDLE}',
+        'com.apple.developer.team-identifier': team,
+        'get-task-allow': False,
+        'beta-reports-active': True,
+    }
+
+
+def package_ipa(staging, ipa):
+    with zipfile.ZipFile(ipa, 'x', compression=zipfile.ZIP_DEFLATED) as bundle:
+        for path in sorted(staging.rglob('*')):
+            rel = path.relative_to(staging).as_posix()
+            if path.is_symlink():
+                raise ValueError('staged application must not contain symbolic links')
+            if path.is_dir():
+                info = zipfile.ZipInfo(rel + '/')
+                info.external_attr = (stat.S_IFDIR | 0o755) << 16
+                bundle.writestr(info, b'')
+            else:
+                mode = path.stat().st_mode & 0o777
+                info = zipfile.ZipInfo(rel)
+                info.compress_type = zipfile.ZIP_DEFLATED
+                info.external_attr = (stat.S_IFREG | mode) << 16
+                bundle.writestr(info, path.read_bytes())
+
+
+def sign_and_package_ipa(archive, output, team, fingerprint, keychain):
+    staging = private_root() / 'ipa-staging'
+    payload_app = staging / 'Payload' / f'{artifact.APP_NAME}.app'
+    shutil.copytree(archive / artifact.APP, payload_app, symlinks=False)
+    embedded = payload_app / 'embedded.mobileprovision'
+    shutil.copyfile(private_root() / 'profile.mobileprovision', embedded)
+    embedded.chmod(0o644)
+    entitlements_path = private_root() / 'entitlements.plist'
+    entitlements_path.write_bytes(plistlib.dumps(signing_entitlements(team)))
+    run(['codesign', '--force', '--sign', fingerprint, '--keychain', str(keychain),
+         '--entitlements', str(entitlements_path), '--generate-entitlement-der',
+         '--timestamp', str(payload_app)])
+    output.mkdir(parents=True)
+    package_ipa(staging, output / f'{artifact.APP_NAME}.ipa')
+
+
 def export(archive, output, expected):
     artifact.require_dispatch()
     artifact.validate_archive(archive, expected)
@@ -224,22 +268,8 @@ def export(archive, output, expected):
     try:
         options = credentials(team)
         validate_export_options(options, team)
-        options_path = private_root() / 'ExportOptions.plist'
-        options_path.write_bytes(plistlib.dumps(options))
-        try:
-            run(['xcodebuild', '-exportArchive', '-archivePath', str(archive),
-                 '-exportPath', str(output), '-exportOptionsPlist', str(options_path)])
-        except subprocess.CalledProcessError as error:
-            combined = ((error.stderr or b'') + b'\n' + (error.stdout or b'')).decode('utf-8', 'replace')
-            lines = [line.strip()[:200] for line in combined.splitlines() if line.strip()][-15:]
-            for line in lines:
-                print(f'xcodebuild: {line}', file=sys.stderr)
-            ident = subprocess.run(['security', 'find-identity', '-v', '-p', 'codesigning'],
-                                   capture_output=True, text=True, timeout=30)
-            summary = [line.strip() for line in ident.stdout.splitlines() if 'valid identities found' in line]
-            if summary:
-                print(f'default-search-list: {summary[-1]}', file=sys.stderr)
-            raise
+        keychain = (private_root() / 'signing.keychain-db').resolve()
+        sign_and_package_ipa(archive, output, team, options['signingCertificate'], keychain)
         ipas = list(output.glob('*.ipa'))
         if len(ipas) != 1 or ipas[0].name != f'{artifact.APP_NAME}.ipa':
             raise ValueError('export must produce exactly the Glimmer ipa')

@@ -110,18 +110,23 @@ class ExportPolicyTests(FixtureTestCase):
         output = self.root / 'export'
         private = self.root / 'ios-testflight-private'
         private.mkdir()
+        (private / 'profile.mobileprovision').write_bytes(b'profile')
+        archive_app = self.root / 'Glimmer.xcarchive' / artifact.APP
+        archive_app.mkdir(parents=True)
+        (archive_app / 'Glimmer').write_bytes(b'mach-o')
         app = private / 'inspected/Payload/Glimmer.app'
         app.mkdir(parents=True)
 
-        def export_archive(arguments, **_kwargs):
-            self.assertEqual(arguments[0:2], ['xcodebuild', '-exportArchive'])
-            options = plistlib.loads((private / 'ExportOptions.plist').read_bytes())
-            self.assertEqual(options, OPTIONS)
-            output.mkdir()
-            (output / 'Glimmer.ipa').write_bytes(b'inert exported IPA')
+        def sign_app(arguments, **_kwargs):
+            self.assertEqual(arguments[0:3], ['codesign', '--force', '--sign'])
+            self.assertEqual(arguments[3], OPTIONS['signingCertificate'])
+            self.assertIn('--keychain', arguments)
+            self.assertIn('--generate-entitlement-der', arguments)
+            entitlements = plistlib.loads((private / 'entitlements.plist').read_bytes())
+            self.assertEqual(entitlements, signing.signing_entitlements(OPTIONS['teamID']))
             return subprocess.CompletedProcess(arguments, 0)
 
-        self.tool.side_effect = export_archive
+        self.tool.side_effect = sign_app
         with (patch.object(signing, 'credentials', return_value=copy.deepcopy(OPTIONS)),
               patch.object(artifact, 'validate_archive'), patch.object(artifact, 'unpack'),
               patch.object(signing, 'verify_signed_app'),
