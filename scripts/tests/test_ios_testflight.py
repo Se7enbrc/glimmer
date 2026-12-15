@@ -548,6 +548,28 @@ class TestFlightTests(FixtureTestCase):
         self.assertLess(create, unlock)
         self.assertLess(unlock, decode)
 
+    def test_package_ipa_preserves_modes_and_signing_entitlements(self):
+        entitlements = signing.signing_entitlements('TEAM123456')
+        self.assertEqual(entitlements, {
+            'application-identifier': f'TEAM123456.{artifact.BUNDLE}',
+            'com.apple.developer.team-identifier': 'TEAM123456',
+            'get-task-allow': False,
+            'beta-reports-active': True,
+        })
+        staging = self.root / 'staging'
+        app = staging / 'Payload' / f'{artifact.APP_NAME}.app'
+        app.mkdir(parents=True)
+        binary = app / artifact.APP_NAME
+        binary.write_bytes(b'mach-o')
+        binary.chmod(0o755)
+        (app / 'embedded.mobileprovision').write_bytes(b'profile')
+        ipa = self.root / f'{artifact.APP_NAME}.ipa'
+        signing.package_ipa(staging, ipa)
+        unpacked = self.root / 'unpacked'
+        artifact.unpack(ipa, unpacked, ('Payload', 'SwiftSupport', 'Symbols'))
+        self.assertEqual((unpacked / 'Payload' / f'{artifact.APP_NAME}.app' / artifact.APP_NAME).stat().st_mode & 0o777, 0o755)
+        self.assertEqual((unpacked / 'Payload' / f'{artifact.APP_NAME}.app' / 'embedded.mobileprovision').read_bytes(), b'profile')
+
 
 if __name__ == '__main__':
     unittest.main()
