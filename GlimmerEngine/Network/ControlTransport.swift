@@ -15,19 +15,22 @@ package enum ControlTransport {
         private struct State {
             var cancelled = false
             var finished = false
+            var connectionCancelled = false
             var connection: NWConnection?
         }
         private let state = OSAllocatedUnfairLock(initialState: State())
 
         init(timeout: TimeInterval) { deadline = Date().addingTimeInterval(timeout) }
 
-        /// Cancel the attached connection so a pending handshake or read ends now.
-        func cancel() {
+        /// Cancel the attached connection once so a pending handshake or read ends now.
+        func cancel(using close: (NWConnection) -> Void = { $0.cancel() }) {
             let connection = state.withLock { state -> NWConnection? in
                 state.cancelled = true
-                return state.connection
+                guard !state.connectionCancelled, let connection = state.connection else { return nil }
+                state.connectionCancelled = true
+                return connection
             }
-            connection?.cancel()
+            if let connection { close(connection) }
         }
 
         /// False when the request was cancelled before its connection existed; it never starts.
@@ -42,10 +45,17 @@ package enum ControlTransport {
         var isCancelled: Bool { state.withLock { $0.cancelled } }
 
         func detach() -> NWConnection? {
+            detachForClose()?.connection
+        }
+
+        func detachForClose() -> (connection: NWConnection, shouldCancel: Bool)? {
             state.withLock { state in
                 state.finished = true
-                defer { state.connection = nil }
-                return state.connection
+                guard let connection = state.connection else { return nil }
+                state.connection = nil
+                let shouldCancel = !state.connectionCancelled
+                state.connectionCancelled = true
+                return (connection, shouldCancel)
             }
         }
     }
@@ -255,14 +265,15 @@ package enum ControlTransport {
         }
 
         /// Resumes the caller once; a cancelled request always reports cancellation.
-        func finish(_ result: Result<Response, Error>, closing connection: NWConnection?) {
+        func finish(_ result: Result<Response, Error>, closing connection: NWConnection?,
+                    cancel: (NWConnection) -> Void = { $0.cancel() }) {
             backstop?.cancel()
             backstop = nil
-            let attached = lifetime.detach()
-            attached?.stateUpdateHandler = nil
-            attached?.cancel()
+            if let detached = lifetime.detachForClose() {
+                detached.connection.stateUpdateHandler = nil
+                if detached.shouldCancel { cancel(detached.connection) }
+            }
             connection?.stateUpdateHandler = nil
-            connection?.cancel()
             guard let continuation else { return }
             self.continuation = nil
             if case .failure = result, lifetime.isCancelled {

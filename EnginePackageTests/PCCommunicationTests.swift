@@ -248,6 +248,34 @@ struct PCCommunicationTests {
                                         base: store.root, protectedDataAvailable: { true }) == nil)
     }
 
+    @Test func controlExchangeCancelsConnectionAtMostOnce() {
+        for cancelFirst in [false, true] {
+            let lifetime = ControlTransport.RequestLifetime(timeout: 30)
+            let connection = NWConnection(host: .ipv4(.loopback), port: 9, using: .tcp)
+            let exchange = ControlTransport.Exchange(host: "127.0.0.1", port: 9,
+                                                     request: Data(), lifetime: lifetime)
+            var cancelCount = 0
+            let close: (NWConnection) -> Void = { _ in cancelCount += 1 }
+            exchange.queue.sync {
+                #expect(exchange.attach(connection))
+                if cancelFirst {
+                    lifetime.cancel(using: close)
+                    lifetime.cancel(using: close)
+                    exchange.finish(.failure(CancellationError()), closing: nil, cancel: close)
+                } else {
+                    exchange.finish(.failure(StreamError.hostUnreachable("timeout")),
+                                    closing: connection, cancel: close)
+                    exchange.finish(.failure(StreamError.hostUnreachable("late")),
+                                    closing: connection, cancel: close)
+                    lifetime.cancel(using: close)
+                }
+            }
+            #expect(cancelCount == 1)
+            #expect(connection.stateUpdateHandler == nil)
+            #expect(lifetime.detach() == nil)
+        }
+    }
+
     private struct Store {
         let suite: String
         let defaults: UserDefaults
