@@ -111,6 +111,8 @@ def credentials(team):
     certificates = run(['security', 'find-certificate', '-a', '-c', 'Apple Distribution:',
                         '-p', str(keychain)]).stdout.decode()
     fingerprint = signing_identity(identities, certificates, profile)
+    (Path.home() / 'Library/Preferences').mkdir(parents=True, exist_ok=True)
+    (Path.home() / 'Library/Keychains').mkdir(parents=True, exist_ok=True)
     previous = run(['security', 'list-keychains', '-d', 'user']).stdout.decode()
     previous = re.findall(r'"([^"\n]+)"', previous)
     (root / 'keychains.json').write_text(json.dumps(previous))
