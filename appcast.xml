@@ -6,6 +6,18 @@
     <description>Glimmer auto-update feed</description>
     <language>en</language>
     <item>
+      <title>2026.12.2 (RC 9)</title>
+      <description><![CDATA[
+<ul><li>Fix stream window reveal and full-screen presentation-options restore races when switching between full screen and the mini-player.</li><li>Fix video decoder teardown, frame pacing cadence, audio cushion memory persistence, and reconnect input rebinding edge cases.</li><li>Fix controller battery failure logging across consecutive streams and guard Mac input-thread timing setup.</li><li>Fix Apple TV disconnecting before stream teardown finishes and leave the game running on Disconnect so resuming works without restarting the app.</li><li>Avoid duplicate cancellation on timed-out control-channel connections.</li></ul>
+]]></description>
+      <pubDate>Tue, 15 Dec 2026 23:05:47 GMT</pubDate>
+      <sparkle:version>20261059</sparkle:version>
+      <sparkle:shortVersionString>2026.12.2</sparkle:shortVersionString>
+      <sparkle:channel>rc</sparkle:channel>
+      <sparkle:minimumSystemVersion>15.7</sparkle:minimumSystemVersion>
+      <enclosure url="https://github.com/Se7enbrc/glimmer/releases/download/2026.12.2-rc.9/Glimmer-2026.12.2.zip" type="application/octet-stream" sparkle:edSignature="MBho+GI4TRNBzJD9QpFDFVGxGzi6v+3jJ93b9M6U7fspe60zAoyT8F0pLuzgLLG7WO2QdLyZwROalGie+yurCw==" length="8485594" />
+    </item>
+    <item>
       <title>2026.12.2 (RC 8)</title>
       <description><![CDATA[
 <ul><li>Fix stream window reveal and full-screen presentation-options restore races when switching between full screen and the mini-player.</li><li>Fix video decoder teardown, frame pacing cadence, audio cushion memory persistence, and reconnect input rebinding edge cases.</li><li>Fix controller battery failure logging across consecutive streams and guard Mac input-thread timing setup.</li></ul>
