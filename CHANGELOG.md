@@ -14,6 +14,8 @@
 - Fix Apple TV disconnecting before stream teardown finishes and leave the game
   running on Disconnect so resuming works without restarting the app.
 
+- Fix pressing B on a game controller exiting an active Apple TV stream.
+
 - Avoid duplicate cancellation on timed-out control-channel connections.
 
 ## 2026.11.1
