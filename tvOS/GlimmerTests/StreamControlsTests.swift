@@ -141,3 +141,41 @@ func disconnectWaitsForTeardownBeforeDismissing() async {
     while !model.phase.isEnded { await Task.yield() }
     #expect(model.shouldDismiss)
 }
+
+@MainActor
+@Test("GCEventViewController disables controller UI interaction during gameplay and never dismisses on Menu")
+func controllerUserInteractionFollowsStreamFocus() {
+    let recorder = PlaybackRecorder()
+    let model = StreamSessionModel(launch: controlsLaunch(), makePlayback: { _, _, _ in recorder.playback })
+    var dismissed = 0
+    let controller = TVOSStreamViewController(model: model, onDismiss: { dismissed += 1 })
+    controller.loadViewIfNeeded()
+
+    #expect(controller.controllerUserInteractionEnabled)
+    model.start(surface: controller.surface)
+    recorder.connections?(true)
+    model.receive(StreamSession.Update(sessionID: recorder.sessionID, attemptID: UUID(), event: .firstFrame))
+
+    // Streaming with a controller focused: UIKit must not synthesize Menu/Back from B.
+    #expect(model.inputFocused)
+    #expect(!controller.controllerUserInteractionEnabled)
+
+    // Menu press opens controls instead of dismissing the stream, re-enabling controller UI navigation.
+    controller.handleMenuPress()
+    #expect(dismissed == 0)
+    #expect(model.controlsVisible)
+    #expect(controller.controllerUserInteractionEnabled)
+
+    // Menu press while controls are open resumes gameplay and disables controller UI interaction again.
+    controller.handleMenuPress()
+    #expect(dismissed == 0)
+    #expect(!model.controlsVisible)
+    #expect(!controller.controllerUserInteractionEnabled)
+
+    // Only once the stream has ended does Menu dismiss the view.
+    model.receive(StreamSession.Update(sessionID: recorder.sessionID, attemptID: UUID(), event: .stopped))
+    #expect(model.phase.isEnded)
+    #expect(controller.controllerUserInteractionEnabled)
+    controller.handleMenuPress()
+    #expect(dismissed == 1)
+}
