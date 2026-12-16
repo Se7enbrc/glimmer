@@ -27,6 +27,7 @@ final class StreamSessionModel {
     private(set) var quittingGame = false
     private(set) var shouldDismiss = false
     var presentationEnded: (() -> Void)?
+    var inputCaptureChanged: ((Bool) -> Void)?
     var inputFocused: Bool { phase == .streaming && !controlsVisible && controllerConnected }
     nonisolated let launch: StreamLaunch
     private let makePlayback: @MainActor (StreamLaunch, StreamSurfaceView,
@@ -227,7 +228,9 @@ final class StreamSessionModel {
     }
 
     private func synchronizeInputFocus() {
-        playback?.focusInput?(inputFocused)
+        let focused = inputFocused
+        playback?.focusInput?(focused)
+        inputCaptureChanged?(focused)
     }
 }
 

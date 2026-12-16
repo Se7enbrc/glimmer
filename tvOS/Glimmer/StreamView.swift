@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: 2026 ugfugl.io
 
+import GameController
 import GlimmerEngine
 import SwiftUI
+import UIKit
 
-// Full-screen video with a focus-friendly overlay. Menu toggles the overlay; Disconnect and Quit
-// end the stream, which onDisappear releases through onDismiss.
+// Full-screen video hosted inside a GCEventViewController so controller buttons (including B)
+// go solely to the stream while input is focused instead of synthesizing UIKit Menu/Back presses.
 struct StreamView: View {
     @State private var model: StreamSessionModel
     @Environment(\.scenePhase) private var scenePhase
@@ -17,29 +19,110 @@ struct StreamView: View {
     }
 
     var body: some View {
-        StreamSurface { surface in
-            model.start(surface: surface)
-        }
-        .ignoresSafeArea()
-        .overlay { statusOverlay }
-        .overlay { controlOverlay }
-        .onExitCommand {
-            if model.phase.isEnded {
-                onDismiss()
-            } else if model.phase != .stopping {
-                model.toggleControls()
+        StreamViewContainer(model: model, onDismiss: onDismiss)
+            .ignoresSafeArea()
+            .onChange(of: model.shouldDismiss) { _, dismiss in
+                if dismiss { onDismiss() }
             }
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                model.availabilityChanged(active: phase == .active)
+            }
+            .onDisappear {
+                model.availabilityChanged(active: false)
+                onDismiss()
+            }
+    }
+}
+
+private struct StreamViewContainer: UIViewControllerRepresentable {
+    let model: StreamSessionModel
+    let onDismiss: () -> Void
+
+    func makeUIViewController(context: Context) -> TVOSStreamViewController {
+        TVOSStreamViewController(model: model, onDismiss: onDismiss)
+    }
+
+    func updateUIViewController(_ controller: TVOSStreamViewController, context: Context) {
+        controller.applyInputFocus(model.inputFocused)
+    }
+}
+
+@MainActor
+final class TVOSStreamViewController: GCEventViewController {
+    let model: StreamSessionModel
+    let surface = StreamSurfaceView()
+    private let overlay: UIHostingController<StreamOverlayView>
+    private let onDismiss: () -> Void
+
+    init(model: StreamSessionModel, onDismiss: @escaping () -> Void) {
+        self.model = model
+        self.onDismiss = onDismiss
+        overlay = UIHostingController(rootView: StreamOverlayView(model: model, onDismiss: onDismiss))
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .black
+        surface.frame = view.bounds
+        surface.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        surface.onWindowAttached = { [weak self] surface in
+            self?.model.start(surface: surface)
         }
-        .onChange(of: model.shouldDismiss) { _, dismiss in
-            if dismiss { onDismiss() }
+        view.addSubview(surface)
+
+        addChild(overlay)
+        overlay.view.backgroundColor = .clear
+        overlay.view.frame = view.bounds
+        overlay.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(overlay.view)
+        overlay.didMove(toParent: self)
+
+        // Intercept UIKit Menu presses (Siri Remote Back/Menu, or B while the overlay is open)
+        // so fullScreenCover never dismisses an active stream.
+        let menuTap = UITapGestureRecognizer(target: self, action: #selector(menuPressed))
+        menuTap.allowedPressTypes = [NSNumber(value: UIPress.PressType.menu.rawValue)]
+        view.addGestureRecognizer(menuTap)
+
+        model.inputCaptureChanged = { [weak self] focused in
+            self?.applyInputFocus(focused)
         }
-        .onChange(of: scenePhase, initial: true) { _, phase in
-            model.availabilityChanged(active: phase == .active)
-        }
-        .onDisappear {
-            model.availabilityChanged(active: false)
+        applyInputFocus(model.inputFocused)
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        surface.notifyIfReady()
+    }
+
+    func applyInputFocus(_ focused: Bool) {
+        controllerUserInteractionEnabled = !focused
+    }
+
+    @objc private func menuPressed() {
+        handleMenuPress()
+    }
+
+    func handleMenuPress() {
+        if model.phase.isEnded {
             onDismiss()
+        } else if model.phase != .stopping {
+            model.toggleControls()
         }
+    }
+}
+
+private struct StreamOverlayView: View {
+    let model: StreamSessionModel
+    let onDismiss: () -> Void
+
+    var body: some View {
+        Color.clear
+            .overlay { statusOverlay }
+            .overlay { controlOverlay }
     }
 
     @ViewBuilder
