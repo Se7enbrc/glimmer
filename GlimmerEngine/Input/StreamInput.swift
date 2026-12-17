@@ -146,6 +146,47 @@ public final class StreamInput: @unchecked Sendable {
         }
     }
 
+    /// Sends a synthetic press-and-release pulse for a controller button (such as `.home` / Guide)
+    /// when the platform intercepts the physical button before it can reach the app.
+    @discardableResult
+    public func pulseControllerButton(_ button: ControllerButtons,
+                                      for registration: ControllerRegistration? = nil,
+                                      holdDuration: Duration = .milliseconds(80)) -> Task<Void, Never>? {
+        let target: ControllerRegistration? = core.withLock {
+            guard !terminal, core.snapshot.ready, core.snapshot.focused else { return nil }
+            let state: RegistrationState?
+            if let registration {
+                state = registrations[registration.slot].flatMap { $0.identity == registration ? $0 : nil }
+            } else {
+                let ordered = registrations.keys.sorted().compactMap { registrations[$0] }
+                state = ordered.first { $0.descriptor.supportedButtons.contains(button) } ?? ordered.first
+            }
+            guard let state, ensureAnnounced(state.identity) else { return nil }
+            let slot = state.identity.slot
+            let buttons = (core.buttons[slot] ?? 0) | button.rawValue
+            let analog = core.analogs[slot] ?? InputCore.neutral
+            core.sendController(slot: slot, buttons: buttons, analog: analog)
+            scheduleReconciliation()
+            return state.identity
+        }
+        guard let target else { return nil }
+        return Task { [weak self] in
+            if holdDuration > .zero {
+                try? await Task.sleep(for: holdDuration)
+            }
+            guard let self else { return }
+            self.core.withLock {
+                guard !self.terminal, self.core.snapshot.ready, self.core.snapshot.focused,
+                      self.registrations[target.slot]?.identity == target else { return }
+                let slot = target.slot
+                let buttons = (self.core.buttons[slot] ?? 0) & ~button.rawValue
+                let analog = self.core.analogs[slot] ?? InputCore.neutral
+                self.core.sendController(slot: slot, buttons: buttons, analog: analog)
+                self.scheduleReconciliation()
+            }
+        }
+    }
+
     /// Closing focus releases local ownership. Reopening can suppress individually held controls until released.
     public func setFocused(_ value: Bool, suppressHeldControls: Bool = true) {
         core.withLock {

@@ -23,11 +23,13 @@ private func controlsLaunch() -> StreamLaunch {
 private final class PlaybackRecorder {
     let sessionID = UUID()
     var focusCalls: [Bool] = []
+    var guideCalls: [ControllerRegistration?] = []
     var connections: (@MainActor (Bool) -> Void)?
 
     var playback: StreamPlayback {
         StreamPlayback(id: sessionID, events: AsyncStream { _ in }, start: {}, stop: {},
                        focusInput: { [self] in focusCalls.append($0) },
+                       sendGuide: { [self] in guideCalls.append($0) },
                        observeControllers: { [self] handler in connections = handler })
     }
 }
@@ -178,4 +180,68 @@ func controllerUserInteractionFollowsStreamFocus() {
     #expect(controller.controllerUserInteractionEnabled)
     controller.handleMenuPress()
     #expect(dismissed == 1)
+}
+
+@MainActor
+@Test("Start notice explains how to reach Guide and auto-dismisses")
+func startNoticeShowsOnFirstFrameAndAutoDismisses() async {
+    let recorder = PlaybackRecorder()
+    let model = StreamSessionModel(launch: controlsLaunch(), startNoticeDuration: .milliseconds(20),
+                                   makePlayback: { _, _, _ in recorder.playback })
+    model.start(surface: StreamSurfaceView())
+    recorder.connections?(true)
+    #expect(model.startNotice == nil)
+
+    model.receive(StreamSession.Update(sessionID: recorder.sessionID, attemptID: UUID(), event: .firstFrame))
+    #expect(model.startNotice == StreamSessionModel.guideStartNoticeText)
+
+    try? await Task.sleep(for: .milliseconds(60))
+    #expect(model.startNotice == nil)
+
+    // Reconnecting must not flash the start notice a second time in the same stream.
+    model.receive(StreamSession.Update(sessionID: recorder.sessionID, attemptID: UUID(), event: .reconnecting))
+    model.receive(StreamSession.Update(sessionID: recorder.sessionID, attemptID: UUID(), event: .reconnected))
+    #expect(model.startNotice == nil)
+}
+
+private final class NullVideoSink: VideoSink {
+    let capabilities: Int32 = 0
+    func setup(videoFormat: Int32, width: Int32, height: Int32, redrawRate: Int32) -> Int32 { 0 }
+    func start() {}
+    func stop() {}
+    func cleanup() {}
+    func submitDecodeUnit(_ unit: DecodeUnit) -> Int32 { 0 }
+}
+
+@MainActor
+@Test("Guide action resumes stream input and pulses Guide on the requesting controller")
+func sendGuideResumesInputAndTargetsController() async throws {
+    let recorder = PlaybackRecorder()
+    let model = StreamSessionModel(launch: controlsLaunch(), startNoticeDuration: .seconds(60),
+                                   makePlayback: { _, _, _ in recorder.playback })
+    model.start(surface: StreamSurfaceView())
+    recorder.connections?(true)
+    model.receive(StreamSession.Update(sessionID: recorder.sessionID, attemptID: UUID(), event: .firstFrame))
+    #expect(model.startNotice == StreamSessionModel.guideStartNoticeText)
+
+    let connection = StreamConnection(video: NullVideoSink(), onEvent: { _, _ in })
+    let registration = try #require(connection.input.registerController(
+        ControllerDescriptor(kind: .xbox, supportedButtons: [.a, .menu, .home], capabilities: [.analogTriggers])))
+    model.receive(StreamSession.Update(sessionID: recorder.sessionID, attemptID: UUID(),
+                                       event: .input(.controlsRequested(registration))))
+    #expect(model.controlsVisible)
+    #expect(model.startNotice == nil)
+    #expect(recorder.focusCalls.last == false)
+
+    model.sendGuide()
+    #expect(!model.controlsVisible)
+    #expect(model.inputFocused)
+    #expect(recorder.focusCalls.last == true)
+    #expect(recorder.guideCalls == [registration])
+    await connection.stop()
+}
+
+@Test("tvOS app declares Game Mode support in Info.plist")
+func tvOSDeclaresGameModeSupport() {
+    #expect(Bundle.main.object(forInfoDictionaryKey: "LSSupportsGameMode") as? Bool == true)
 }
