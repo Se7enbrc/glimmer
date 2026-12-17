@@ -19,9 +19,13 @@ final class StreamSessionModel {
         }
     }
 
+    static let guideStartNoticeText = "Hold Menu for Guide & stream controls"
+    static let defaultStartNoticeDuration: Duration = .seconds(5)
+
     private(set) var phase: Phase = .idle
     private(set) var controlsVisible = true
     private(set) var controllerConnected = false
+    private(set) var startNotice: String?
     private(set) var canStart = true
     private(set) var diagnosticCode: String?
     private(set) var quittingGame = false
@@ -32,11 +36,15 @@ final class StreamSessionModel {
     nonisolated let launch: StreamLaunch
     private let makePlayback: @MainActor (StreamLaunch, StreamSurfaceView,
         @escaping @MainActor @Sendable () -> Void) throws -> StreamPlayback
+    private let startNoticeDuration: Duration
     private weak var pendingSurface: StreamSurfaceView?
     private var playback: StreamPlayback?
     private var eventTask: Task<Void, Never>?
     private var startTask: Task<Void, Never>?
     private var stopTask: Task<Void, Never>?
+    private var startNoticeTask: Task<Void, Never>?
+    private var lastControlsController: ControllerRegistration?
+    private var startNoticeShown = false
     private var endingMessage: String?
     private var endingCode: String?
     private var hasReceivedVideo = false
@@ -44,9 +52,11 @@ final class StreamSessionModel {
     private var dismissWhenStopped = false
 
     init(launch: StreamLaunch,
+         startNoticeDuration: Duration = StreamSessionModel.defaultStartNoticeDuration,
          makePlayback: @escaping @MainActor (StreamLaunch, StreamSurfaceView,
             @escaping @MainActor @Sendable () -> Void) throws -> StreamPlayback = StreamPlayback.make) {
         self.launch = launch
+        self.startNoticeDuration = startNoticeDuration
         self.makePlayback = makePlayback
     }
 
@@ -90,11 +100,17 @@ final class StreamSessionModel {
     private func connectionChanged(_ connected: Bool) {
         guard !phase.isEnded, controllerConnected != connected else { return }
         controllerConnected = connected
-        if phase == .streaming { controlsVisible = !connected }
+        if !connected { lastControlsController = nil }
+        if phase == .streaming {
+            controlsVisible = !connected
+            if connected { showStartNoticeIfNeeded() } else { dismissStartNotice() }
+        }
         synchronizeInputFocus()
     }
 
-    func showControls() {
+    func showControls(from controller: ControllerRegistration? = nil) {
+        lastControlsController = controller
+        dismissStartNotice()
         controlsVisible = true
         synchronizeInputFocus()
     }
@@ -103,6 +119,37 @@ final class StreamSessionModel {
         guard canStart, phase == .streaming, controllerConnected else { return }
         controlsVisible = false
         synchronizeInputFocus()
+    }
+
+    func sendGuide() {
+        guard canStart, phase == .streaming, controllerConnected else { return }
+        let target = lastControlsController
+        lastControlsController = nil
+        dismissStartNotice()
+        resumeInput()
+        playback?.sendGuide?(target)
+    }
+
+    private func showStartNoticeIfNeeded() {
+        guard !startNoticeShown, controllerConnected, phase == .streaming, !controlsVisible else { return }
+        startNoticeShown = true
+        startNotice = Self.guideStartNoticeText
+        startNoticeTask?.cancel()
+        let duration = startNoticeDuration
+        startNoticeTask = Task { [weak self] in
+            if duration > .zero {
+                try? await Task.sleep(for: duration)
+            }
+            guard !Task.isCancelled, let self else { return }
+            self.startNotice = nil
+            self.startNoticeTask = nil
+        }
+    }
+
+    private func dismissStartNotice() {
+        startNoticeTask?.cancel()
+        startNoticeTask = nil
+        startNotice = nil
     }
 
     func toggleControls() {
@@ -173,12 +220,10 @@ final class StreamSessionModel {
         if case .stopped = update.event { if !quittingGame { complete() }; return }
         guard phase != .stopping else { return }
         switch update.event {
-        case .firstFrame, .reconnected:
-            if case .firstFrame = update.event { hasReceivedVideo = true }
-            phase = .streaming
-            // A controller connected during connecting must hand input over as frames start.
-            if controllerConnected { controlsVisible = false }
-            synchronizeInputFocus()
+        case .firstFrame:
+            handleStreamReady(firstFrame: true)
+        case .reconnected:
+            handleStreamReady(firstFrame: false)
         case .reconnecting:
             phase = .reconnecting
             synchronizeInputFocus()
@@ -197,13 +242,26 @@ final class StreamSessionModel {
             endingMessage = detail.message
             endingCode = detail.code
         case .input(let event):
-            switch event {
-            case .stopRequested: stop()
-            case .controlsRequested: showControls()
-            default: break
-            }
+            receiveInput(event)
         default:
             break
+        }
+    }
+
+    private func handleStreamReady(firstFrame: Bool) {
+        if firstFrame { hasReceivedVideo = true }
+        phase = .streaming
+        // A controller connected during connecting must hand input over as frames start.
+        if controllerConnected { controlsVisible = false }
+        synchronizeInputFocus()
+        if firstFrame { showStartNoticeIfNeeded() }
+    }
+
+    private func receiveInput(_ event: StreamInput.Event) {
+        switch event {
+        case .stopRequested: stop()
+        case .controlsRequested(let registration): showControls(from: registration)
+        default: break
         }
     }
 
@@ -218,6 +276,9 @@ final class StreamSessionModel {
         if dismissWhenStopped { shouldDismiss = true }
         presentationEnded?()
         controllerConnected = false
+        lastControlsController = nil
+        startNoticeShown = false
+        dismissStartNotice()
         hasReceivedVideo = false
         pendingSurface = nil
         synchronizeInputFocus()

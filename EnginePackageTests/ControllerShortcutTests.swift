@@ -3,6 +3,7 @@
 
 import Foundation
 @testable import GlimmerEngine
+import os
 import Testing
 
 struct ControllerShortcutTests {
@@ -193,5 +194,69 @@ struct ControllerShortcutTests {
         #expect(gesture.update(.init(buttons: config.stop.buttons), at: 14) == nil)
         #expect(gesture.update(.init(), at: .nan) == nil)
         #expect(gesture.deadline == nil)
+    }
+
+    private final class PulseBackend: StreamingBackend {
+        struct Event: Equatable {
+            let slot: Int16
+            let buttons: Int32
+        }
+        let events = OSAllocatedUnfairLock(initialState: [Event]())
+        func sendMultiController(num: Int16, mask: Int16, buttons: Int32, analog: GamepadAnalog) -> Int32 {
+            events.withLock { $0.append(Event(slot: num, buttons: buttons)) }
+            return 0
+        }
+        func sendControllerArrival(num: UInt8, mask: UInt16, type: UInt8,
+                                   supportedButtons: UInt32, caps: UInt16) -> Int32 { 0 }
+        func startConnection(server: BackendServerInfo, config: BackendStreamConfig) throws {}
+        func stopConnection() {}
+        func interruptConnection() {}
+        func attachVideoSink(_ sink: VideoSink) {}
+        func attachAudioSink(_ sink: NativeAudioSink) {}
+        func estimatedRtt() -> (rttMs: Double, varianceMs: Double)? { nil }
+        func requestIdrFrame() {}
+        func hdrMetadata() -> HdrMetadata? { nil }
+        func launchUrlQueryParameters() -> String { "" }
+        func stageName(for stage: Int32) -> String { "" }
+        func sendKeyboard(keyCode: Int16, action: Int8, modifiers: Int8, flags: Int8) -> Int32 { 0 }
+        func sendMouseButton(action: Int8, button: Int32) -> Int32 { 0 }
+        func sendMouseMove(dx: Int16, dy: Int16) -> Int32 { 0 }
+        func sendMousePosition(x: Int16, y: Int16, refW: Int16, refH: Int16) -> Int32 { 0 }
+        func sendScroll(_ amount: Int16) -> Int32 { 0 }
+        func sendHScroll(_ amount: Int16) -> Int32 { 0 }
+        func sendControllerTouch(num: UInt8, eventType: UInt8, touchpadIndex: UInt8,
+                                 pointerId: UInt32, x: Float, y: Float, pressure: Float) -> Int32 { 0 }
+        func sendControllerMotion(num: UInt8, motionType: UInt8, x: Float, y: Float, z: Float) -> Int32 { 0 }
+        func sendUtf8Text(_ text: String) -> Int32 { 0 }
+    }
+
+    @Test func pulseControllerButtonPrefersHomeCapableControllerAndReleasesCleanly() async throws {
+        let backend = PulseBackend()
+        let input = StreamInput(backend: backend, emit: { _ in })
+        let remote = try #require(input.registerController(
+            ControllerDescriptor(kind: .nintendo, supportedButtons: [.a, .menu], capabilities: [])))
+        let gamepad = try #require(input.registerController(
+            ControllerDescriptor(kind: .xbox, supportedButtons: [.a, .menu, .home], capabilities: [.analogTriggers])))
+        input.activate(true)
+        input.setFocused(true, suppressHeldControls: false)
+
+        // With no explicit registration, pulse prefers the controller that advertises `.home` over the remote.
+        let pulse = try #require(input.pulseControllerButton(.home, holdDuration: .milliseconds(10)))
+        await pulse.value
+        let recorded = backend.events.withLock { $0 }
+        #expect(recorded == [
+            PulseBackend.Event(slot: Int16(gamepad.slot), buttons: StreamProtocol.SPECIAL_FLAG),
+            PulseBackend.Event(slot: Int16(gamepad.slot), buttons: 0)
+        ])
+
+        // An explicit registration targets that controller directly.
+        backend.events.withLock { $0.removeAll() }
+        let targeted = try #require(input.pulseControllerButton(.home, for: remote, holdDuration: .zero))
+        await targeted.value
+        let targetedEvents = backend.events.withLock { $0 }
+        #expect(targetedEvents == [
+            PulseBackend.Event(slot: Int16(remote.slot), buttons: StreamProtocol.SPECIAL_FLAG),
+            PulseBackend.Event(slot: Int16(remote.slot), buttons: 0)
+        ])
     }
 }

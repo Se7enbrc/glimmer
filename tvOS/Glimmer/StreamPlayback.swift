@@ -27,6 +27,7 @@ struct StreamPlayback {
     var quit: (@Sendable () async throws -> Void)?
     var input: StreamInput?
     var focusInput: (@MainActor (Bool) -> Void)?
+    var sendGuide: (@MainActor (ControllerRegistration?) -> Void)?
     var setVisible: (@MainActor (Bool, VideoDecoder.PresentationVisibility) -> Void)?
     var observeControllers: (@MainActor (@escaping @MainActor (Bool) -> Void) -> Void)?
 
@@ -86,6 +87,7 @@ struct StreamPlayback {
                await session.disconnectLeavingGameRunning()
                try await StreamSession.quitRunningApp(network: launch.network, expectedAppID: launch.appID)
            }, input: input, focusInput: { focused in capture.value?.setFocused(focused) },
+           sendGuide: { registration in _ = input.pulseControllerButton(.home, for: registration) },
            setVisible: { visible, inputs in
                video.setPresentSuppressed(!visible, visibility: inputs, sessionGeneration: session.id)
            }, observeControllers: { handler in capture.value?.observeConnections(handler) })

@@ -122,6 +122,7 @@ private struct StreamOverlayView: View {
     var body: some View {
         Color.clear
             .overlay { statusOverlay }
+            .overlay { startNoticeOverlay }
             .overlay { controlOverlay }
     }
 
@@ -160,6 +161,34 @@ private struct StreamOverlayView: View {
     }
 
     @ViewBuilder
+    private var startNoticeOverlay: some View {
+        if let notice = model.startNotice, !model.controlsVisible, model.phase == .streaming {
+            VStack {
+                HStack(spacing: 12) {
+                    Image(systemName: "gamecontroller.fill")
+                        .imageScale(.medium)
+                        .accessibilityHidden(true)
+                    Text(notice)
+                        .lineLimit(1)
+                }
+                .font(.callout.weight(.medium))
+                .foregroundStyle(.white)
+                .padding(.vertical, 14)
+                .padding(.horizontal, 24)
+                .background(.black.opacity(0.65), in: .capsule)
+                .overlay(Capsule().strokeBorder(.white.opacity(0.16), lineWidth: 1))
+                .shadow(color: .black.opacity(0.25), radius: 12, y: 4)
+                .padding(.top, 44)
+                Spacer()
+            }
+            .allowsHitTesting(false)
+            .transition(.opacity)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(notice)
+        }
+    }
+
+    @ViewBuilder
     private var controlOverlay: some View {
         if model.controlsVisible, !model.phase.isEnded, model.phase != .stopping {
             VStack {
@@ -167,6 +196,11 @@ private struct StreamOverlayView: View {
                 HStack(spacing: 24) {
                     Button("Resume") {
                         model.resumeInput()
+                    }
+                    if model.controllerConnected {
+                        Button("Guide") {
+                            model.sendGuide()
+                        }
                     }
                     Button("Disconnect") {
                         model.disconnect()
