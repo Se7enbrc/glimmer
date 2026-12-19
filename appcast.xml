@@ -6,6 +6,18 @@
     <description>Glimmer auto-update feed</description>
     <language>en</language>
     <item>
+      <title>2026.12.2 (RC 10)</title>
+      <description><![CDATA[
+<ul><li>Fix stream window reveal and full-screen presentation-options restore races when switching between full screen and the mini-player.</li><li>Fix video decoder teardown, frame pacing cadence, audio cushion memory persistence, and reconnect input rebinding edge cases.</li><li>Fix controller battery failure logging across consecutive streams and guard Mac input-thread timing setup.</li><li>Fix Apple TV disconnecting before stream teardown finishes and leave the game running on Disconnect so resuming works without restarting the app.</li><li>Fix pressing B on a game controller exiting an active Apple TV stream.</li><li>Avoid duplicate cancellation on timed-out control-channel connections.</li><li>Fix Steam Controller rumble and duplicate controller input when Steam starts during a stream. The controller trackpad also works as a mouse in remote menus.</li></ul>
+]]></description>
+      <pubDate>Sat, 19 Dec 2026 22:50:15 GMT</pubDate>
+      <sparkle:version>20261061</sparkle:version>
+      <sparkle:shortVersionString>2026.12.2</sparkle:shortVersionString>
+      <sparkle:channel>rc</sparkle:channel>
+      <sparkle:minimumSystemVersion>15.7</sparkle:minimumSystemVersion>
+      <enclosure url="https://github.com/Se7enbrc/glimmer/releases/download/2026.12.2-rc.10/Glimmer-2026.12.2.zip" type="application/octet-stream" sparkle:edSignature="8cwUSGKRE18sSkuvXY8cNvaYWq96KHnCgW4W6sCTA/7BsTFDNKZH6LinXg/Fe2L/Hn8Mu89Mbg7Fb7oRsBv0Bg==" length="8496031" />
+    </item>
+    <item>
       <title>2026.12.2 (RC 9)</title>
       <description><![CDATA[
 <ul><li>Fix stream window reveal and full-screen presentation-options restore races when switching between full screen and the mini-player.</li><li>Fix video decoder teardown, frame pacing cadence, audio cushion memory persistence, and reconnect input rebinding edge cases.</li><li>Fix controller battery failure logging across consecutive streams and guard Mac input-thread timing setup.</li><li>Fix Apple TV disconnecting before stream teardown finishes and leave the game running on Disconnect so resuming works without restarting the app.</li><li>Avoid duplicate cancellation on timed-out control-channel connections.</li></ul>
