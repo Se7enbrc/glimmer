@@ -18,6 +18,10 @@
 
 - Avoid duplicate cancellation on timed-out control-channel connections.
 
+- Fix Steam Controller rumble and duplicate controller input when Steam starts
+  during a stream. The controller trackpad also works as a mouse in remote
+  menus.
+
 ## 2026.11.1
 
 - Windowed streams show the picture edge-to-edge, with native window buttons on

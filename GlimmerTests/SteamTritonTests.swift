@@ -9,6 +9,25 @@ import Testing
 
 @Suite("Steam Controller (Triton) raw-HID protocol")
 struct SteamTritonTests {
+    @Test("Recognizes only Steam's virtual Xbox duplicate while Triton is active")
+    func virtualXboxOwnership() {
+        #expect(SteamTritonManager.isDuplicateVirtualXbox(hasTriton: true, vendorID: 0x045E,
+                                                           productID: 0x028E, transport: "Virtual"))
+        #expect(!SteamTritonManager.isDuplicateVirtualXbox(hasTriton: false, vendorID: 0x045E,
+                                                            productID: 0x028E, transport: "Virtual"))
+        #expect(!SteamTritonManager.isDuplicateVirtualXbox(hasTriton: true, vendorID: 0x045E,
+                                                            productID: 0x028E, transport: "USB"))
+        #expect(!SteamTritonManager.isDuplicateVirtualXbox(hasTriton: true, vendorID: 0x045E,
+                                                            productID: 0x028F, transport: "Virtual"))
+    }
+
+    @Test("Matches GameController and HID names without relying on vendor branding")
+    func controllerNameMatching() {
+        #expect(SteamTritonManager.namesMatch("Steam Controller Puck", "steam controller puck"))
+        #expect(!SteamTritonManager.namesMatch("Xbox 360 Controller", "Steam Controller Puck"))
+        #expect(!SteamTritonManager.namesMatch(nil, "Steam Controller Puck"))
+    }
+
     @Test("Recognizes all 2026 Steam Controller VID/PID variants and dongle PIDs")
     func vidPidMatching() {
         for pid in [0x1302, 0x1303, 0x1304, 0x1305] {

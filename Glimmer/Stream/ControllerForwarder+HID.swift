@@ -21,6 +21,11 @@ extension InputForwarder {
 
     func attachHID(_ pad: HIDGamepadDevice) {
         guard attachedHIDControllers[pad.id] == nil else { return }
+        if SteamTritonManager.shared.ownsHIDDevice(pad.device) {
+            deferredHIDControllers[pad.id] = pad
+            return
+        }
+        deferredHIDControllers.removeValue(forKey: pad.id)
         guard let slot = inputCore.reserveControllerSlot() else {
             Diag.notice("HID attach refused: all 16 slots occupied (\(pad.name))", "Controller")
             return
@@ -69,6 +74,7 @@ extension InputForwarder {
     }
 
     func detachHID(_ pad: HIDGamepadDevice, sendFinal: Bool = true) {
+        deferredHIDControllers.removeValue(forKey: pad.id)
         guard let attached = attachedHIDControllers.removeValue(forKey: pad.id) else { return }
         streamControls?.controllerRemoved(slot: attached.slot)
         inputCore.withLock {

@@ -25,6 +25,8 @@ final class SteamTritonManager {
     var onAttach: ((SteamTritonDevice) -> Void)?
     var onDetach: ((SteamTritonDevice) -> Void)?
 
+    var hasConnectedDevices: Bool { devices.values.contains(where: \.isConnected) }
+
     private init() {}
 
     func retain() {
@@ -56,10 +58,33 @@ final class SteamTritonManager {
     /// True if a macOS `GCController` corresponds to an active native Triton HID device
     /// so `ControllerForwarder` does not attach a duplicate Xbox-style controller slot.
     func ownsGameController(_ gamepad: GCController) -> Bool {
-        guard devices.values.contains(where: \.isConnected) else { return false }
+        guard hasConnectedDevices else { return false }
         let vendor = (gamepad.vendorName ?? "").lowercased()
         let category = gamepad.productCategory.lowercased()
-        return vendor.contains("steam") || vendor.contains("valve") || category.contains("steam")
+        if vendor.contains("steam") || vendor.contains("valve") || category.contains("steam") { return true }
+        return devices.values.contains {
+            $0.isConnected && Self.namesMatch(gamepad.vendorName, $0.name)
+        }
+    }
+
+    /// Steam creates a virtual Xbox 360 pad while the native Triton puck is active.
+    /// It is another view of the same controller, not an additional host gamepad.
+    func ownsHIDDevice(_ device: IOHIDDevice) -> Bool {
+        let vendor = (IOHIDDeviceGetProperty(device, kIOHIDVendorIDKey as CFString) as? NSNumber)?.intValue ?? 0
+        let product = (IOHIDDeviceGetProperty(device, kIOHIDProductIDKey as CFString) as? NSNumber)?.intValue ?? 0
+        let transport = (IOHIDDeviceGetProperty(device, kIOHIDTransportKey as CFString) as? String) ?? ""
+        return Self.isDuplicateVirtualXbox(hasTriton: hasConnectedDevices,
+                                           vendorID: vendor, productID: product, transport: transport)
+    }
+
+    nonisolated static func isDuplicateVirtualXbox(hasTriton: Bool, vendorID: Int, productID: Int,
+                                                   transport: String) -> Bool {
+        hasTriton && vendorID == 0x045E && productID == 0x028E && transport.lowercased() == "virtual"
+    }
+
+    nonisolated static func namesMatch(_ first: String?, _ second: String?) -> Bool {
+        guard let first, let second, !first.isEmpty, !second.isEmpty else { return false }
+        return first.lowercased() == second.lowercased()
     }
 
     func register(slot: UInt8, device: SteamTritonDevice) {

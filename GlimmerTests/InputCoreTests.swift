@@ -241,6 +241,31 @@ struct InputCoreTests {
         #expect(core.withLock { core.releases.pending.isEmpty })
     }
 
+    @Test func dualTouchpadMouseModeUsesExplicitContactsAndClicks() {
+        let (core, backend) = rig()
+        core.withLock { core.controllerMouseStates[0] = ControllerMouseState(isMouse: true) }
+        defer { core.resetControllerMouse() }
+        let lifted = DualTouchpadContact()
+        let center = DualTouchpadContact(touching: true, x: 0.5, y: 0.5, pressure: 1)
+        core.forwardDualTouchpad(slot: 0, left: center, right: lifted, clicked: true, now: 1)
+        let moved = DualTouchpadContact(touching: true, x: 0.6, y: 0.5, pressure: 1)
+        core.forwardDualTouchpad(slot: 0, left: moved, right: lifted, clicked: true, now: 1.02)
+        #expect(backend.touches.isEmpty)
+        #expect(backend.mouseMoves.count == 1)
+        #expect(backend.pointer.contains(.button(action: Int8(StreamProtocol.BUTTON_ACTION_PRESS),
+                                                 button: StreamProtocol.BUTTON_LEFT)))
+    }
+
+    @Test func dualTouchpadGameModeKeepsIndependentTouchpads() {
+        let (core, backend) = rig()
+        let left = DualTouchpadContact(touching: true, x: 0.25, y: 0.5, pressure: 1)
+        let right = DualTouchpadContact(touching: true, x: 0.75, y: 0.5, pressure: 1)
+        core.forwardDualTouchpad(slot: 0, left: left, right: right, now: 1)
+        #expect(backend.touches.count == 2)
+        #expect(Set(backend.touches.map(\.pointerId)).count == 2)
+        #expect(backend.mouseMoves.isEmpty)
+    }
+
     @Test func nintendoChordReleasesUseMappedAcceptedButtons() {
         let (core, backend) = rig()
         core.withLock { core.snapshot.nintendoSlots = [0]; core.snapshot.chord = .l1r1 }

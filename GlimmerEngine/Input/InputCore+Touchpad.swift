@@ -53,14 +53,20 @@ extension InputCore {
     }
 
     /// Forward independent left (index 0) and right (index 1) trackpad contacts for dual-touchpad controllers.
-    package func forwardDualTouchpad(slot: UInt8, left: DualTouchpadContact, right: DualTouchpadContact) {
+    package func forwardDualTouchpad(slot: UInt8, left: DualTouchpadContact, right: DualTouchpadContact,
+                                     clicked: Bool = false, now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         lock.lock(); defer { lock.unlock() }
-        forwardDualTouchpadLocked(slot: slot, left: left, right: right)
+        forwardDualTouchpadLocked(slot: slot, left: left, right: right, clicked: clicked, now: now)
     }
 
-    package func forwardDualTouchpadLocked(slot: UInt8, left: DualTouchpadContact, right: DualTouchpadContact) {
+    package func forwardDualTouchpadLocked(slot: UInt8, left: DualTouchpadContact, right: DualTouchpadContact,
+                                           clicked: Bool = false, now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         guard snapshot.ready, snapshot.focused, snapshot.controllersAnnounced,
               !chordSlots.contains(slot), flushReleases(), flushControllerArrivals() else { return }
+        if controllerMouseStates[slot]?.isMouse == true {
+            forwardDualTouchpadMouse(slot: slot, left: left, right: right, clicked: clicked, now: now)
+            return
+        }
         var state = touchpadStates[slot] ?? ControllerTouchpadState()
         state.primary.touchpadIndex = 0
         state.secondary.touchpadIndex = 1

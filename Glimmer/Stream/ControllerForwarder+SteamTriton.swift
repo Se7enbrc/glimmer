@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 ugfugl.io
 
 import Foundation
+import GameController
 import GlimmerEngine
 
 extension InputForwarder {
@@ -25,21 +26,28 @@ extension InputForwarder {
         guard attachedTritonControllers[device.id] == nil else { return }
         // If GameController already attached a duplicate Steam Controller slot, retire it first.
         for (id, attached) in Array(attachedControllers) {
-            if let gc = attached.controller, SteamTritonManager.shared.ownsGameController(gc) {
+            if let gc = attached.controller, shouldDeferGameController(gc) {
                 detach(gamepad: gc)
-                _ = id
+                deferredGameControllers[id] = gc
             }
+        }
+        for (id, attached) in Array(attachedHIDControllers)
+        where SteamTritonManager.shared.ownsHIDDevice(attached.device.device) {
+            detachHID(attached.device)
+            deferredHIDControllers[id] = attached.device
         }
         guard let slot = inputCore.reserveControllerSlot() else {
             Diag.notice("Steam Triton attach refused: all 16 slots occupied (\(device.name))", "Controller")
             return
         }
+        ControllerHaptics.shared.registerHID(slot: slot)
         publishInputSnapshot()
         _ = ControllerMotion.shared.register(slot: slot, capture: device.motionCapture,
                                              inputEnabled: forwardsControllerEvents)
         _ = ControllerBattery.shared.register(slot: slot, capture: device.batteryCapture)
         let arrival = SteamTritonProtocol.arrival
         attachedTritonControllers[device.id] = AttachedTritonController(slot: slot, device: device, arrival: arrival)
+        SteamTritonManager.shared.register(slot: slot, device: device)
         if isReady { sendArrival(slot: slot, arrival) }
         let token = UUID()
         inputCore.withLock { inputCore.hidRegistrations[slot] = token }
@@ -48,8 +56,39 @@ extension InputForwarder {
                                  analog: state.analog, capturedAt: timestamp,
                                  dualTouchpad: (state.leftPad, state.rightPad))
         }
-        SteamTritonManager.shared.register(slot: slot, device: device)
         if isReady { pushSteamTriton(device) }
+    }
+
+    func shouldDeferGameController(_ gamepad: GCController) -> Bool {
+        let manager = SteamTritonManager.shared
+        guard manager.hasConnectedDevices else { return false }
+        if manager.ownsGameController(gamepad) { return true }
+        guard let name = gamepad.vendorName else { return false }
+        return HIDGamepadManager.shared.devices.values.contains {
+            $0.name == name && manager.ownsHIDDevice($0.device)
+        }
+    }
+
+    func attachDeferredControllers() {
+        let liveControllers = Set(GCController.controllers().map(ObjectIdentifier.init))
+        for id in deferredGameControllers.keys where !liveControllers.contains(id) {
+            deferredGameControllers.removeValue(forKey: id)
+        }
+        let livePads = Set(HIDGamepadManager.shared.devices.keys)
+        for id in deferredHIDControllers.keys where !livePads.contains(id) {
+            deferredHIDControllers.removeValue(forKey: id)
+        }
+        // A disconnected Triton device can leave both representations alive. Prefer
+        // GameController when it has a live fallback, otherwise use the raw-HID pad.
+        let preferGameControllers = !deferredGameControllers.isEmpty
+        for (id, gamepad) in Array(deferredGameControllers) where liveControllers.contains(id) {
+            deferredGameControllers.removeValue(forKey: id)
+            attach(gamepad: gamepad)
+        }
+        for (id, pad) in Array(deferredHIDControllers) where livePads.contains(id) && !preferGameControllers {
+            deferredHIDControllers.removeValue(forKey: id)
+            attachHID(pad)
+        }
     }
 
     func pushSteamTriton(_ device: SteamTritonDevice) {
@@ -63,7 +102,10 @@ extension InputForwarder {
                 device?.state.map { ($0.buttons, $0.analog) }
             }
         }
-        inputCore.forwardDualTouchpad(slot: attached.slot, left: state.leftPad, right: state.rightPad)
+        let clicked = state.buttons & (StreamProtocol.STEAM_LEFT_TOUCHPAD_FLAG
+            | StreamProtocol.STEAM_RIGHT_TOUCHPAD_FLAG) != 0
+        inputCore.forwardDualTouchpad(slot: attached.slot, left: state.leftPad, right: state.rightPad,
+                                      clicked: clicked)
     }
 
     func detachSteamTriton(_ device: SteamTritonDevice, sendFinal: Bool = true) {
@@ -78,10 +120,12 @@ extension InputForwarder {
         device.setStateHandler(nil)
         ControllerMotion.shared.unregister(slot: attached.slot)
         ControllerBattery.shared.unregister(slot: attached.slot)
+        ControllerHaptics.shared.unregisterHID(slot: attached.slot)
         SteamTritonManager.shared.unregister(slot: attached.slot)
         gamepadMask &= ~(UInt16(1) << attached.slot)
         if quitChordDwellSlot == attached.slot { cancelQuitChordDwell(reason: "Steam Triton detached") }
         if isReady && sendFinal { sendControllerRemoval(slot: attached.slot) }
+        if sendFinal { attachDeferredControllers() }
     }
 
     func releaseSteamTriton() {
