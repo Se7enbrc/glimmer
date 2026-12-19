@@ -332,6 +332,7 @@ extension InputForwarder {
             + "rumble_events_total=\(counters.rumbleEventTotal.value)", "Controller")
 
         if isReady { sendControllerRemoval(slot: state.slot) }
+        if !SteamTritonManager.shared.hasConnectedDevices { attachDeferredControllers() }
     }
 
     /// Session-teardown twin of `detach(gamepad:)`, called from

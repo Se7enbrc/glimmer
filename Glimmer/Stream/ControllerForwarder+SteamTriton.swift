@@ -78,16 +78,23 @@ extension InputForwarder {
         for id in deferredHIDControllers.keys where !livePads.contains(id) {
             deferredHIDControllers.removeValue(forKey: id)
         }
-        // A disconnected Triton device can leave both representations alive. Prefer
+        // A disconnected Triton device can leave both representations alive. Use
         // GameController when it has a live fallback, otherwise use the raw-HID pad.
-        let preferGameControllers = !deferredGameControllers.isEmpty
+        let gameControllerIDs = Set(deferredGameControllers.keys)
         for (id, gamepad) in Array(deferredGameControllers) where liveControllers.contains(id) {
             deferredGameControllers.removeValue(forKey: id)
             attach(gamepad: gamepad)
         }
-        for (id, pad) in Array(deferredHIDControllers) where livePads.contains(id) && !preferGameControllers {
-            deferredHIDControllers.removeValue(forKey: id)
-            attachHID(pad)
+        let hasAttachedGameController = gameControllerIDs.contains { id in
+            attachedControllers[id] != nil
+        }
+        if !deferredGameControllers.isEmpty || hasAttachedGameController {
+            deferredHIDControllers.removeAll()
+        } else {
+            for (id, pad) in Array(deferredHIDControllers) where livePads.contains(id) {
+                deferredHIDControllers.removeValue(forKey: id)
+                attachHID(pad)
+            }
         }
     }
 

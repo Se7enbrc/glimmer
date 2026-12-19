@@ -92,6 +92,7 @@ extension InputForwarder {
         pad.rumble.close()
         if quitChordDwellSlot == attached.slot { cancelQuitChordDwell(reason: "HID pad detached") }
         if isReady && sendFinal { sendControllerRemoval(slot: attached.slot) }
+        if sendFinal && !SteamTritonManager.shared.hasConnectedDevices { attachDeferredControllers() }
     }
 
     func releaseHIDControllers() {
