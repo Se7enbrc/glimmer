@@ -41,6 +41,16 @@ struct SteamTritonTests {
         #expect(!SteamTritonProtocol.isDongle(productID: 0x1303))
     }
 
+    @Test("Maps Triton 0x0040 (view bit) to PLAY_FLAG (Start) and 0x4000 (menu bit) to BACK_FLAG (Select)")
+    func menuAndViewButtonMapping() {
+        let start = SteamTritonProtocol.mapButtons(SteamTritonProtocol.ButtonBit.view)
+        #expect((start & StreamProtocol.PLAY_FLAG) != 0)
+        #expect((start & StreamProtocol.BACK_FLAG) == 0)
+        let back = SteamTritonProtocol.mapButtons(SteamTritonProtocol.ButtonBit.menu)
+        #expect((back & StreamProtocol.BACK_FLAG) != 0)
+        #expect((back & StreamProtocol.PLAY_FLAG) == 0)
+    }
+
     @Test("Arrival advertises LI_CTYPE_STEAM, dual touchpad, paddles, and Steam extended buttons")
     func arrivalMetadata() {
         let arrival = SteamTritonProtocol.arrival

@@ -69,6 +69,9 @@ package final class InputCore: @unchecked Sendable {
     }
     package var controllerMousePlan = ControllerMousePlan()
     package var controllerMouseStates: [UInt8: ControllerMouseState] = [:]
+    /// Slots whose native hardware/host stack owns trackpad-as-mouse (e.g. Steam Controller Triton),
+    /// so Glimmer's hold-Start Controller Mouse Mode stays disabled and 1:1 passthrough stays active.
+    package var mouseModeDisabledSlots: Set<UInt8> = []
     package var heldMouseButtons: Set<Int32> = []
     package var mousePollingGeneration: UInt64 = 0
     package var controllerMouseTimer: DispatchSourceTimer?

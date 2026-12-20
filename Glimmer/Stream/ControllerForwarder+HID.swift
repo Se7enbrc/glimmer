@@ -23,6 +23,12 @@ extension InputForwarder {
         guard attachedHIDControllers[pad.id] == nil else { return }
         if SteamTritonManager.shared.ownsHIDDevice(pad.device) {
             deferredHIDControllers[pad.id] = pad
+            for (id, attached) in Array(attachedControllers) {
+                if let gc = attached.controller, shouldDeferGameController(gc) {
+                    detach(gamepad: gc)
+                    deferredGameControllers[id] = gc
+                }
+            }
             return
         }
         deferredHIDControllers.removeValue(forKey: pad.id)

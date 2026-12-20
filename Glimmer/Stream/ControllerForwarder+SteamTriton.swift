@@ -50,7 +50,10 @@ extension InputForwarder {
         SteamTritonManager.shared.register(slot: slot, device: device)
         if isReady { sendArrival(slot: slot, arrival) }
         let token = UUID()
-        inputCore.withLock { inputCore.hidRegistrations[slot] = token }
+        inputCore.withLock {
+            inputCore.hidRegistrations[slot] = token
+            inputCore.mouseModeDisabledSlots.insert(slot)
+        }
         device.setStateHandler { [inputCore] state, timestamp in
             inputCore.receiveHID(slot: slot, token: token, buttons: state.buttons,
                                  analog: state.analog, capturedAt: timestamp,
@@ -121,6 +124,7 @@ extension InputForwarder {
         inputCore.releaseControllerTouches(slot: attached.slot)
         inputCore.withLock {
             inputCore.hidRegistrations[attached.slot] = nil
+            inputCore.mouseModeDisabledSlots.remove(attached.slot)
             inputCore.current[attached.slot] = nil
             inputCore.updateChord(slot: attached.slot, held: false, invalidate: true)
         }
