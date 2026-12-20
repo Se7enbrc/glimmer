@@ -223,8 +223,8 @@ final class EnetControlChannel: @unchecked Sendable {
     /// host's wire layout + which trigger modes it sent, without flooding the
     /// ring if a game re-arms the trigger effect at frame rate.
     var loggedFirstAdaptiveTriggers = false
-    /// First-sighting latch for SET_CONTROLLER_HAPTICS (0x5505).
-    var loggedFirstControllerHaptics = false
+    /// First-sighting latch per effect kind for SET_CONTROLLER_HAPTICS (0x5505).
+    var loggedControllerHapticKinds: Set<UInt8> = []
 
     /// The PC sends every control message on channel 0, so a lost message's
     /// retransmit must land before its successors (ENet's in-order delivery).
