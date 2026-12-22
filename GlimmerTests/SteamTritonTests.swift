@@ -71,6 +71,10 @@ struct SteamTritonTests {
                      StreamProtocol.STEAM_LEFT_GRIP_TOUCH_FLAG, StreamProtocol.STEAM_RIGHT_GRIP_TOUCH_FLAG] {
             #expect((buttons & flag) != 0)
         }
+        let packet = InputEncoder.controllerArrival(num: 0, mask: 1, type: arrival.type,
+                                                     supportedButtons: arrival.supportedButtons, caps: arrival.caps)
+        #expect(packet[9] == UInt8(StreamProtocol.LI_CTYPE_STEAM))
+        #expect(Array(packet[10..<12]) == [0x7B, 0x03])
     }
 
     @Test("Decodes 0x42 state report buttons, paddles, triggers, sticks, dual touchpads, and IMU")

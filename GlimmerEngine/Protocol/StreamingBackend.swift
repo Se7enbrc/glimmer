@@ -375,6 +375,8 @@ package protocol StreamingBackend: AnyObject, Sendable {
     func sendScroll(_ amount: Int16) -> Int32
     func sendHScroll(_ amount: Int16) -> Int32
     func sendMultiController(num: Int16, mask: Int16, buttons: Int32, analog: GamepadAnalog) -> Int32
+    /// Whether the host negotiates model-aware controller arrivals and indexed touchpads.
+    var supportsControllerModel: Bool { get }
     func sendControllerArrival(
         num: UInt8, mask: UInt16, type: UInt8,
         supportedButtons: UInt32, caps: UInt16
@@ -399,6 +401,8 @@ package protocol StreamingBackend: AnyObject, Sendable {
 }
 
 extension StreamingBackend {
+    package var supportsControllerModel: Bool { false }
+
     /// Default: no control-stream health to report. Backends with an ENet
     /// control channel (NativeBackend) override this; a future C backend would
     /// inherit nil rather than be forced to fabricate the numbers.

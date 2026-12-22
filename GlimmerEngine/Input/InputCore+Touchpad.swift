@@ -63,6 +63,11 @@ extension InputCore {
                                            clicked: Bool = false, now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         guard snapshot.ready, snapshot.focused, snapshot.controllersAnnounced,
               !chordSlots.contains(slot), flushReleases(), flushControllerArrivals() else { return }
+        if usesTouchpadMouseFallback(slot: slot) {
+            controllerMouseStates[slot] = controllerMouseStates[slot] ?? ControllerMouseState()
+            forwardDualTouchpadMouse(slot: slot, left: left, right: right, clicked: clicked, now: now)
+            return
+        }
         if controllerMouseStates[slot]?.isMouse == true {
             forwardDualTouchpadMouse(slot: slot, left: left, right: right, clicked: clicked, now: now)
             return
@@ -73,6 +78,10 @@ extension InputCore {
         updateContact(&state.primary, contact: left, slot: slot)
         updateContact(&state.secondary, contact: right, slot: slot)
         touchpadStates[slot] = state
+    }
+
+    package func usesTouchpadMouseFallback(slot: UInt8) -> Bool {
+        mouseModeDisabledSlots.contains(slot) && backend?.supportsControllerModel != true
     }
 
     package func releaseControllerTouches(slot: UInt8? = nil) {

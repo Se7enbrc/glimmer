@@ -21,6 +21,7 @@
 - Fix Steam Controller rumble, duplicate controller input when Steam starts
   during a stream, and native 1:1 passthrough without Glimmer's Controller Mouse
   Mode hijacking Start/trackpad input.
+- Fix Steam Controller trackpad movement and clicks on older Sunshine hosts.
 
 ## 2026.11.1
 

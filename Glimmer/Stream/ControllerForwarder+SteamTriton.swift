@@ -128,6 +128,7 @@ extension InputForwarder {
             inputCore.current[attached.slot] = nil
             inputCore.updateChord(slot: attached.slot, held: false, invalidate: true)
         }
+        resetControllerMouse(slot: attached.slot)
         device.setStateHandler(nil)
         ControllerMotion.shared.unregister(slot: attached.slot)
         ControllerBattery.shared.unregister(slot: attached.slot)

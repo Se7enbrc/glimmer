@@ -41,12 +41,16 @@ package final class NativeBackend: StreamingBackend, @unchecked Sendable {
     /// down in stopConnection/interruptConnection.
     var inputBatcher: InputBatcher?
 
-    /// Sunshine x-ss-general.featureFlags from the DESCRIBE SDP. Bit 0x02 =
-    /// LI_FF_CONTROLLER_TOUCH_EVENTS gates controllerTouch (else -5501).
+    /// Sunshine x-ss-general.featureFlags from DESCRIBE SDP. Bit 0x02 gates touch/motion;
+    /// bit 0x04 negotiates model-aware controller arrivals.
     var featureFlags: UInt32 = 0
 
     /// LI_FF_CONTROLLER_TOUCH_EVENTS (Limelight.h:1012).
     static let ffControllerTouchEvents: UInt32 = 0x02
+    static let ffControllerModel: UInt32 = 0x04
+    package var supportsControllerModel: Bool {
+        withState { featureFlags } & Self.ffControllerModel != 0
+    }
 
     /// The Swift-native audio sink (the AudioDecoder, wired as a NativeAudioSink).
     /// Injected by StreamSession before startConnection.
