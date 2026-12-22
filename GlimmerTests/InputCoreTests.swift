@@ -268,7 +268,7 @@ struct InputCoreTests {
 
     @Test func disabledMouseModeKeepsControllerButtonsAndUsesMouseForDualTouchpad() {
         let (core, backend) = rig()
-        core.withLock { core.mouseModeDisabledSlots.insert(0) }
+        _ = core.withLock { core.mouseModeDisabledSlots.insert(0) }
         defer { core.resetControllerMouse() }
         let lifted = DualTouchpadContact()
         let center = DualTouchpadContact(touching: true, x: 0.5, y: 0.5, pressure: 1)
@@ -289,7 +289,7 @@ struct InputCoreTests {
         let backend = InputRecordingBackend()
         backend.supportsControllerModel = true
         core.publish(.init(ready: true, focused: true, mask: 1), backend: backend)
-        core.withLock { core.mouseModeDisabledSlots.insert(0) }
+        _ = core.withLock { core.mouseModeDisabledSlots.insert(0) }
         let left = DualTouchpadContact(touching: true, x: 0.25, y: 0.5, pressure: 1)
         let right = DualTouchpadContact(touching: true, x: 0.75, y: 0.5, pressure: 1)
         core.forwardDualTouchpad(slot: 0, left: left, right: right, now: 1)
