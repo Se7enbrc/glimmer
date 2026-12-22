@@ -68,7 +68,7 @@ extension InputForwarder {
         if manager.ownsGameController(gamepad) { return true }
         guard let name = gamepad.vendorName else { return false }
         return HIDGamepadManager.shared.devices.values.contains {
-            $0.name == name && manager.ownsHIDDevice($0.device)
+            SteamTritonManager.namesMatch(name, $0.name) && manager.ownsHIDDevice($0.device)
         }
     }
 
@@ -137,7 +137,7 @@ extension InputForwarder {
         gamepadMask &= ~(UInt16(1) << attached.slot)
         if quitChordDwellSlot == attached.slot { cancelQuitChordDwell(reason: "Steam Triton detached") }
         if isReady && sendFinal { sendControllerRemoval(slot: attached.slot) }
-        if sendFinal { attachDeferredControllers() }
+        if sendFinal && !SteamTritonManager.shared.hasConnectedDevices { attachDeferredControllers() }
     }
 
     func releaseSteamTriton() {
