@@ -21,8 +21,21 @@ extension InputForwarder {
 
     func attachHID(_ pad: HIDGamepadDevice) {
         guard attachedHIDControllers[pad.id] == nil else { return }
+        if SteamTritonManager.shared.ownsHIDDevice(pad.device) {
+            deferredHIDControllers[pad.id] = pad
+            for (id, attached) in Array(attachedControllers) {
+                if let gc = attached.controller, shouldDeferGameController(gc) {
+                    detach(gamepad: gc)
+                    deferredGameControllers[id] = gc
+                }
+            }
+            return
+        }
+        deferredHIDControllers.removeValue(forKey: pad.id)
         guard let slot = inputCore.reserveControllerSlot() else {
             Diag.notice("HID attach refused: all 16 slots occupied (\(pad.name))", "Controller")
+            // Keep it deferred so the next detach retries instead of losing the pad.
+            deferredHIDControllers[pad.id] = pad
             return
         }
         publishInputSnapshot()
@@ -69,6 +82,7 @@ extension InputForwarder {
     }
 
     func detachHID(_ pad: HIDGamepadDevice, sendFinal: Bool = true) {
+        deferredHIDControllers.removeValue(forKey: pad.id)
         guard let attached = attachedHIDControllers.removeValue(forKey: pad.id) else { return }
         streamControls?.controllerRemoved(slot: attached.slot)
         inputCore.withLock {
@@ -86,6 +100,7 @@ extension InputForwarder {
         pad.rumble.close()
         if quitChordDwellSlot == attached.slot { cancelQuitChordDwell(reason: "HID pad detached") }
         if isReady && sendFinal { sendControllerRemoval(slot: attached.slot) }
+        if sendFinal && !SteamTritonManager.shared.hasConnectedDevices { attachDeferredControllers() }
     }
 
     func releaseHIDControllers() {

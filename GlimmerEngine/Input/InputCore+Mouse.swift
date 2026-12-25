@@ -118,6 +118,7 @@ extension InputCore {
                                       notifyMode: Bool = true, extras: SIMD2<UInt64> = .zero) -> Bool {
         lock.lock(); defer { lock.unlock() }
         guard snapshot.ready, snapshot.focused else { return controllerMouseStates[slot]?.isMouse ?? false }
+        if mouseModeDisabledSlots.contains(slot) { return false }
         var state = controllerMouseStates[slot] ?? ControllerMouseState()
         let plan = mousePlan(slot: slot)
         let opensControls = controllerMenuOpensControls && notifyMode

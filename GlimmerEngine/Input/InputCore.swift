@@ -69,6 +69,9 @@ package final class InputCore: @unchecked Sendable {
     }
     package var controllerMousePlan = ControllerMousePlan()
     package var controllerMouseStates: [UInt8: ControllerMouseState] = [:]
+    /// Slots that keep controller buttons in 1:1 mode while their trackpads use mouse events
+    /// on hosts without model-aware controller arrivals.
+    package var mouseModeDisabledSlots: Set<UInt8> = []
     package var heldMouseButtons: Set<Int32> = []
     package var mousePollingGeneration: UInt64 = 0
     package var controllerMouseTimer: DispatchSourceTimer?
@@ -191,13 +194,17 @@ package final class InputCore: @unchecked Sendable {
             return
         }
         releases.hold(.controller(slot))
+        // Triton trackpad clicks are already sent as mouse buttons.
+        let hostButtons = usesTouchpadMouseFallback(slot: slot)
+            ? buttons & ~(StreamProtocol.STEAM_LEFT_TOUCHPAD_FLAG | StreamProtocol.STEAM_RIGHT_TOUCHPAD_FLAG)
+            : buttons
         let result = backend?.sendMultiController(num: Int16(slot), mask: Int16(bitPattern: snapshot.mask),
-                                                  buttons: buttons, analog: analog) ?? -2
+                                                  buttons: hostButtons, analog: analog) ?? -2
         record("LiSendMultiControllerEvent", result)
         if result == 0 {
-            self.buttons[slot] = buttons
+            self.buttons[slot] = hostButtons
             analogs[slot] = analog
-            if buttons == 0 && analog == Self.neutral { releases.accepted(.controller(slot)) }
+            if hostButtons == 0 && analog == Self.neutral { releases.accepted(.controller(slot)) }
         } else {
             releases.release(.controller(slot))
         }

@@ -241,6 +241,64 @@ struct InputCoreTests {
         #expect(core.withLock { core.releases.pending.isEmpty })
     }
 
+    @Test func dualTouchpadMouseModeUsesExplicitContactsAndClicks() {
+        let (core, backend) = rig()
+        core.withLock { core.controllerMouseStates[0] = ControllerMouseState(isMouse: true) }
+        defer { core.resetControllerMouse() }
+        let lifted = DualTouchpadContact()
+        let center = DualTouchpadContact(touching: true, x: 0.5, y: 0.5, pressure: 1)
+        core.forwardDualTouchpad(slot: 0, left: center, right: lifted, clicked: true, now: 1)
+        let moved = DualTouchpadContact(touching: true, x: 0.6, y: 0.5, pressure: 1)
+        core.forwardDualTouchpad(slot: 0, left: moved, right: lifted, clicked: true, now: 1.02)
+        #expect(backend.touches.isEmpty)
+        #expect(backend.mouseMoves.count == 1)
+        #expect(backend.pointer.contains(.button(action: Int8(StreamProtocol.BUTTON_ACTION_PRESS),
+                                                 button: StreamProtocol.BUTTON_LEFT)))
+    }
+
+    @Test func dualTouchpadGameModeKeepsIndependentTouchpads() {
+        let (core, backend) = rig()
+        let left = DualTouchpadContact(touching: true, x: 0.25, y: 0.5, pressure: 1)
+        let right = DualTouchpadContact(touching: true, x: 0.75, y: 0.5, pressure: 1)
+        core.forwardDualTouchpad(slot: 0, left: left, right: right, now: 1)
+        #expect(backend.touches.count == 2)
+        #expect(Set(backend.touches.map(\.pointerId)).count == 2)
+        #expect(backend.mouseMoves.isEmpty)
+    }
+
+    @Test func disabledMouseModeKeepsControllerButtonsAndUsesMouseForDualTouchpad() {
+        let (core, backend) = rig()
+        _ = core.withLock { core.mouseModeDisabledSlots.insert(0) }
+        defer { core.resetControllerMouse() }
+        let lifted = DualTouchpadContact()
+        let center = DualTouchpadContact(touching: true, x: 0.5, y: 0.5, pressure: 1)
+        core.forwardDualTouchpad(slot: 0, left: center, right: lifted, clicked: true, now: 1)
+        let moved = DualTouchpadContact(touching: true, x: 0.6, y: 0.5, pressure: 1)
+        core.forwardDualTouchpad(slot: 0, left: moved, right: lifted, clicked: true, now: 1.02)
+        #expect(backend.touches.isEmpty)
+        #expect(backend.mouseMoves.count == 1)
+        #expect(backend.pointer.contains(.button(action: Int8(StreamProtocol.BUTTON_ACTION_PRESS),
+                                                 button: StreamProtocol.BUTTON_LEFT)))
+        core.receive(slot: 0, buttons: StreamProtocol.A_FLAG | StreamProtocol.STEAM_LEFT_TOUCHPAD_FLAG,
+                     analog: InputCore.neutral)
+        #expect(backend.calls.last?.buttons == StreamProtocol.A_FLAG)
+    }
+
+    @Test func modelCapableHostKeepsNativeDualTouchpadEvents() {
+        let core = InputCore()
+        let backend = InputRecordingBackend()
+        backend.supportsControllerModel = true
+        core.publish(.init(ready: true, focused: true, mask: 1), backend: backend)
+        _ = core.withLock { core.mouseModeDisabledSlots.insert(0) }
+        let left = DualTouchpadContact(touching: true, x: 0.25, y: 0.5, pressure: 1)
+        let right = DualTouchpadContact(touching: true, x: 0.75, y: 0.5, pressure: 1)
+        core.forwardDualTouchpad(slot: 0, left: left, right: right, now: 1)
+        #expect(backend.touches.count == 2)
+        #expect(backend.mouseMoves.isEmpty)
+        core.receive(slot: 0, buttons: StreamProtocol.STEAM_LEFT_TOUCHPAD_FLAG, analog: InputCore.neutral)
+        #expect(backend.calls.last?.buttons == StreamProtocol.STEAM_LEFT_TOUCHPAD_FLAG)
+    }
+
     @Test func nintendoChordReleasesUseMappedAcceptedButtons() {
         let (core, backend) = rig()
         core.withLock { core.snapshot.nintendoSlots = [0]; core.snapshot.chord = .l1r1 }
@@ -326,6 +384,12 @@ struct InputCoreTests {
         sender.schedule(deadline: .now()) { sender.stop(); fired.signal() }
         #expect(fired.wait(timeout: .now() + 2) == .success)
         sender.stop()
+    }
+
+    @Test func syncAfterStopReturnsNotReadyInsteadOfTrapping() {
+        let sender = InputSendThread(realtime: false)
+        sender.stop()
+        #expect(sender.sync { 0 } == -2)
     }
 
     @Test func focusReadinessAndSlotSnapshotsRejectLateCapture() {

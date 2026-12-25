@@ -56,6 +56,11 @@ enum OrderedKeyboardSend: Equatable, Sendable {
 }
 
 final class InputRecordingBackend: StreamingBackend {
+    private let controllerModel = OSAllocatedUnfairLock(initialState: false)
+    var supportsControllerModel: Bool {
+        get { controllerModel.withLock { $0 } }
+        set { controllerModel.withLock { $0 = newValue } }
+    }
     private let result = OSAllocatedUnfairLock(initialState: Int32(0))
     var inputResult: Int32 {
         get { result.withLock { $0 } }

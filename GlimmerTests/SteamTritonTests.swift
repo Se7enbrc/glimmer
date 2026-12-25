@@ -9,6 +9,25 @@ import Testing
 
 @Suite("Steam Controller (Triton) raw-HID protocol")
 struct SteamTritonTests {
+    @Test("Recognizes only Steam's virtual Xbox duplicate while Triton is active")
+    func virtualXboxOwnership() {
+        #expect(SteamTritonManager.isDuplicateVirtualXbox(hasTriton: true, vendorID: 0x045E,
+                                                           productID: 0x028E, transport: "Virtual"))
+        #expect(!SteamTritonManager.isDuplicateVirtualXbox(hasTriton: false, vendorID: 0x045E,
+                                                            productID: 0x028E, transport: "Virtual"))
+        #expect(!SteamTritonManager.isDuplicateVirtualXbox(hasTriton: true, vendorID: 0x045E,
+                                                            productID: 0x028E, transport: "USB"))
+        #expect(!SteamTritonManager.isDuplicateVirtualXbox(hasTriton: true, vendorID: 0x045E,
+                                                            productID: 0x028F, transport: "Virtual"))
+    }
+
+    @Test("Matches GameController and HID names without relying on vendor branding")
+    func controllerNameMatching() {
+        #expect(SteamTritonManager.namesMatch("Steam Controller Puck", "steam controller puck"))
+        #expect(!SteamTritonManager.namesMatch("Xbox 360 Controller", "Steam Controller Puck"))
+        #expect(!SteamTritonManager.namesMatch(nil, "Steam Controller Puck"))
+    }
+
     @Test("Recognizes all 2026 Steam Controller VID/PID variants and dongle PIDs")
     func vidPidMatching() {
         for pid in [0x1302, 0x1303, 0x1304, 0x1305] {
@@ -20,6 +39,16 @@ struct SteamTritonTests {
         #expect(SteamTritonProtocol.isDongle(productID: 0x1305))
         #expect(!SteamTritonProtocol.isDongle(productID: 0x1302))
         #expect(!SteamTritonProtocol.isDongle(productID: 0x1303))
+    }
+
+    @Test("Maps Triton 0x0040 (view bit) to PLAY_FLAG (Start) and 0x4000 (menu bit) to BACK_FLAG (Select)")
+    func menuAndViewButtonMapping() {
+        let start = SteamTritonProtocol.mapButtons(SteamTritonProtocol.ButtonBit.view)
+        #expect((start & StreamProtocol.PLAY_FLAG) != 0)
+        #expect((start & StreamProtocol.BACK_FLAG) == 0)
+        let back = SteamTritonProtocol.mapButtons(SteamTritonProtocol.ButtonBit.menu)
+        #expect((back & StreamProtocol.BACK_FLAG) != 0)
+        #expect((back & StreamProtocol.PLAY_FLAG) == 0)
     }
 
     @Test("Arrival advertises LI_CTYPE_STEAM, dual touchpad, paddles, and Steam extended buttons")
@@ -42,6 +71,10 @@ struct SteamTritonTests {
                      StreamProtocol.STEAM_LEFT_GRIP_TOUCH_FLAG, StreamProtocol.STEAM_RIGHT_GRIP_TOUCH_FLAG] {
             #expect((buttons & flag) != 0)
         }
+        let packet = InputEncoder.controllerArrival(num: 0, mask: 1, type: arrival.type,
+                                                     supportedButtons: arrival.supportedButtons, caps: arrival.caps)
+        #expect(packet[9] == UInt8(StreamProtocol.LI_CTYPE_STEAM))
+        #expect(Array(packet[10..<12]) == [0x7B, 0x03])
     }
 
     @Test("Decodes 0x42 state report buttons, paddles, triggers, sticks, dual touchpads, and IMU")

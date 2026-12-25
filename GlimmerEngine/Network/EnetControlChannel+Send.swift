@@ -227,6 +227,11 @@ extension EnetControlChannel {
                 throw EnetError.disconnected
             }
         }
+        // No live socket after teardown: do not reserve a sequence or record a phantom reliable.
+        if !requireConnection, currentConnection() == nil,
+           interrupted.isSet || withState({ disconnected }) {
+            throw EnetError.disconnected
+        }
         guard payload.count <= Int(Enet.defaultMTU) else { throw EnetError.mtuExceeded }
         let channel = withState { Enet.effectiveChannel(requested, negotiatedCount: negotiatedChannelCount) }
         let seq = withState {

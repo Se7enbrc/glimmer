@@ -120,7 +120,10 @@ extension InputCore {
             guard hidRegistrations[slot] == token, capturedAt >= snapshot.acceptEventsAfter else { return }
             receive(slot: slot, buttons: buttons, analog: analog, capturedAt: capturedAt, extras: extras)
             if let dualTouchpad {
-                forwardDualTouchpadLocked(slot: slot, left: dualTouchpad.left, right: dualTouchpad.right)
+                let clicked = buttons & (StreamProtocol.STEAM_LEFT_TOUCHPAD_FLAG
+                    | StreamProtocol.STEAM_RIGHT_TOUCHPAD_FLAG) != 0
+                forwardDualTouchpadLocked(slot: slot, left: dualTouchpad.left, right: dualTouchpad.right,
+                                          clicked: clicked, now: capturedAt)
             }
             retainMouseTiming(slot: slot)
         }

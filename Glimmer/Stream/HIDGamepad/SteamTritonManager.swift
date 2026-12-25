@@ -12,7 +12,7 @@ import IOKit.hid
 @MainActor
 final class SteamTritonManager {
     static let shared = SteamTritonManager()
-    private let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
+    private var manager: IOHIDManager?
     private var clients = 0
     private(set) var devices: [UInt64: SteamTritonDevice] = [:]
     private var slots: [UInt8: SteamTritonDevice] = [:]
@@ -25,21 +25,31 @@ final class SteamTritonManager {
     var onAttach: ((SteamTritonDevice) -> Void)?
     var onDetach: ((SteamTritonDevice) -> Void)?
 
+    var hasConnectedDevices: Bool { devices.values.contains(where: \.isConnected) }
+
     private init() {}
 
     func retain() {
         clients += 1
         guard clients == 1 else { return }
+        // Create a fresh IOHIDManager on every retain: closing and re-opening the same
+        // IOHIDManager instance on macOS does not re-fire matching callbacks for already-plugged
+        // USB devices, causing subsequent streams in the same app session to miss the Puck.
+        let mgr = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
+        manager = mgr
         let matches = SteamTritonProtocol.supportedProductIDs.map {
             [kIOHIDVendorIDKey: SteamTritonProtocol.vendorID, kIOHIDProductIDKey: $0]
         }
-        IOHIDManagerSetDeviceMatchingMultiple(manager, matches as CFArray)
+        IOHIDManagerSetDeviceMatchingMultiple(mgr, matches as CFArray)
         let context = Unmanaged.passUnretained(self).toOpaque()
-        IOHIDManagerRegisterDeviceMatchingCallback(manager, Self.matched, context)
-        IOHIDManagerRegisterDeviceRemovalCallback(manager, Self.removed, context)
-        scheduleManager()
-        let result = IOHIDManagerOpen(manager, IOOptionBits(kIOHIDOptionsTypeNone))
+        IOHIDManagerRegisterDeviceMatchingCallback(mgr, Self.matched, context)
+        IOHIDManagerRegisterDeviceRemovalCallback(mgr, Self.removed, context)
+        scheduleManager(mgr)
+        let result = IOHIDManagerOpen(mgr, IOOptionBits(kIOHIDOptionsTypeNone))
         Diag.notice("Steam Triton HID manager open: \(result)", "Controller")
+        if result == kIOReturnSuccess, let existing = IOHIDManagerCopyDevices(mgr) as? Set<IOHIDDevice> {
+            for device in existing { add(device) }
+        }
     }
 
     func release() {
@@ -47,19 +57,44 @@ final class SteamTritonManager {
         clients -= 1
         guard clients == 0 else { return }
         for id in Array(devices.keys) { remove(id) }
-        IOHIDManagerRegisterDeviceMatchingCallback(manager, nil, nil)
-        IOHIDManagerRegisterDeviceRemovalCallback(manager, nil, nil)
-        unscheduleManager()
-        IOHIDManagerClose(manager, IOOptionBits(kIOHIDOptionsTypeNone))
+        guard let mgr = manager else { return }
+        manager = nil
+        IOHIDManagerRegisterDeviceMatchingCallback(mgr, nil, nil)
+        IOHIDManagerRegisterDeviceRemovalCallback(mgr, nil, nil)
+        unscheduleManager(mgr)
+        IOHIDManagerClose(mgr, IOOptionBits(kIOHIDOptionsTypeNone))
     }
 
     /// True if a macOS `GCController` corresponds to an active native Triton HID device
     /// so `ControllerForwarder` does not attach a duplicate Xbox-style controller slot.
     func ownsGameController(_ gamepad: GCController) -> Bool {
-        guard devices.values.contains(where: \.isConnected) else { return false }
+        guard hasConnectedDevices else { return false }
         let vendor = (gamepad.vendorName ?? "").lowercased()
         let category = gamepad.productCategory.lowercased()
-        return vendor.contains("steam") || vendor.contains("valve") || category.contains("steam")
+        if vendor.contains("steam") || vendor.contains("valve") || category.contains("steam") { return true }
+        return devices.values.contains {
+            $0.isConnected && Self.namesMatch(gamepad.vendorName, $0.name)
+        }
+    }
+
+    /// Steam creates a virtual Xbox 360 pad while the native Triton puck is active.
+    /// It is another view of the same controller, not an additional host gamepad.
+    func ownsHIDDevice(_ device: IOHIDDevice) -> Bool {
+        let vendor = (IOHIDDeviceGetProperty(device, kIOHIDVendorIDKey as CFString) as? NSNumber)?.intValue ?? 0
+        let product = (IOHIDDeviceGetProperty(device, kIOHIDProductIDKey as CFString) as? NSNumber)?.intValue ?? 0
+        let transport = (IOHIDDeviceGetProperty(device, kIOHIDTransportKey as CFString) as? String) ?? ""
+        return Self.isDuplicateVirtualXbox(hasTriton: hasConnectedDevices,
+                                           vendorID: vendor, productID: product, transport: transport)
+    }
+
+    nonisolated static func isDuplicateVirtualXbox(hasTriton: Bool, vendorID: Int, productID: Int,
+                                                   transport: String) -> Bool {
+        hasTriton && vendorID == 0x045E && productID == 0x028E && transport.lowercased() == "virtual"
+    }
+
+    nonisolated static func namesMatch(_ first: String?, _ second: String?) -> Bool {
+        guard let first, let second, !first.isEmpty, !second.isEmpty else { return false }
+        return first.lowercased() == second.lowercased()
     }
 
     func register(slot: UInt8, device: SteamTritonDevice) {
@@ -107,21 +142,21 @@ final class SteamTritonManager {
         for device in slots.values { device.stopRumble() }
     }
 
-    private func scheduleManager() {
-        let address = UInt(bitPattern: Unmanaged.passUnretained(manager).toOpaque())
+    private func scheduleManager(_ mgr: IOHIDManager) {
+        let address = UInt(bitPattern: Unmanaged.passUnretained(mgr).toOpaque())
         HIDInputThread.shared.sync {
             guard let ptr = UnsafeRawPointer(bitPattern: address) else { return }
-            let mgr = Unmanaged<IOHIDManager>.fromOpaque(ptr).takeUnretainedValue()
-            IOHIDManagerScheduleWithRunLoop(mgr, CFRunLoopGetCurrent(), CFRunLoopMode.commonModes.rawValue)
+            let resolved = Unmanaged<IOHIDManager>.fromOpaque(ptr).takeUnretainedValue()
+            IOHIDManagerScheduleWithRunLoop(resolved, CFRunLoopGetCurrent(), CFRunLoopMode.commonModes.rawValue)
         }
     }
 
-    private func unscheduleManager() {
-        let address = UInt(bitPattern: Unmanaged.passUnretained(manager).toOpaque())
+    private func unscheduleManager(_ mgr: IOHIDManager) {
+        let address = UInt(bitPattern: Unmanaged.passUnretained(mgr).toOpaque())
         HIDInputThread.shared.sync {
             guard let ptr = UnsafeRawPointer(bitPattern: address) else { return }
-            let mgr = Unmanaged<IOHIDManager>.fromOpaque(ptr).takeUnretainedValue()
-            IOHIDManagerUnscheduleFromRunLoop(mgr, CFRunLoopGetCurrent(), CFRunLoopMode.commonModes.rawValue)
+            let resolved = Unmanaged<IOHIDManager>.fromOpaque(ptr).takeUnretainedValue()
+            IOHIDManagerUnscheduleFromRunLoop(resolved, CFRunLoopGetCurrent(), CFRunLoopMode.commonModes.rawValue)
         }
     }
 

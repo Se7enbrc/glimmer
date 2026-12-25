@@ -103,6 +103,9 @@ extension InputForwarder {
                 guard let self else { return }
                 // Remove any tracked controllers no longer in the registry.
                 let live = Set(GCController.controllers().map(ObjectIdentifier.init))
+                for id in self.deferredGameControllers.keys where !live.contains(id) {
+                    self.deferredGameControllers.removeValue(forKey: id)
+                }
                 for id in self.attachedControllers.keys where !live.contains(id) {
                     if let state = self.attachedControllers[id], let pad = state.controller {
                         self.detach(gamepad: pad)
@@ -144,11 +147,14 @@ extension InputForwarder {
     }
 
     func attach(gamepad: GCController) {
-        if SteamTritonManager.shared.ownsGameController(gamepad) {
+        let id = ObjectIdentifier(gamepad)
+        if shouldDeferGameController(gamepad) {
+            deferredGameControllers[id] = gamepad
             Diag.notice("Skipping GameController attach for Steam Triton (\(gamepad.vendorName ?? "Steam"))",
                         "Controller")
             return
         }
+        deferredGameControllers.removeValue(forKey: id)
         dualSenseRouting.syncControllers()
         // Lowest free slot 0..15, Sunshine's 16-pad limit (MAX_GAMEPADS). A 17th pad is REFUSED: slot 0 would
         // double-map it, two handlers interleaving full states into one controllerNumber and a haptics
@@ -156,6 +162,8 @@ extension InputForwarder {
         guard let slot = inputCore.reserveControllerSlot() else {
             Diag.notice("controller attach refused: all 16 slots occupied "
                 + "(\(gamepad.vendorName ?? "Unknown"))", "Controller")
+            // Keep it deferred so the next detach retries instead of losing the pad.
+            deferredGameControllers[id] = gamepad
             return
         }
         publishInputSnapshot()
@@ -281,6 +289,7 @@ extension InputForwarder {
     }
 
     func detach(gamepad: GCController) {
+        deferredGameControllers.removeValue(forKey: ObjectIdentifier(gamepad))
         controllerLayouts?.release(gamepad)
         guard let state = attachedControllers.removeValue(forKey: ObjectIdentifier(gamepad)) else { return }
         streamControls?.controllerRemoved(slot: state.slot)
@@ -325,6 +334,7 @@ extension InputForwarder {
             + "rumble_events_total=\(counters.rumbleEventTotal.value)", "Controller")
 
         if isReady { sendControllerRemoval(slot: state.slot) }
+        if !SteamTritonManager.shared.hasConnectedDevices { attachDeferredControllers() }
     }
 
     /// Session-teardown twin of `detach(gamepad:)`, called from
@@ -356,6 +366,8 @@ extension InputForwarder {
         resetControllerMouse()
         releaseHIDControllers()
         releaseSteamTriton()
+        deferredHIDControllers.removeAll()
+        deferredGameControllers.removeAll()
         for state in attachedControllers.values {
             if let controller = state.controller { inputCore.removeController(id: ObjectIdentifier(controller)) }
             state.controller?.extendedGamepad?.valueChangedHandler = nil

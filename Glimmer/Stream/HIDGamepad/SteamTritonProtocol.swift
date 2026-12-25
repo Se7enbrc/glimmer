@@ -156,6 +156,9 @@ enum SteamTritonProtocol {
         (ButtonBit.dpadRight, StreamProtocol.RIGHT_FLAG),
         (ButtonBit.lb, StreamProtocol.LB_FLAG),
         (ButtonBit.rb, StreamProtocol.RB_FLAG),
+        // Valve's Triton hardware bit names are inverted relative to Xbox/SDL:
+        // 0x0040 (TRITON_LBUTTON_VIEW) is the physical Start/3-bars button, and
+        // 0x4000 (TRITON_LBUTTON_MENU) is the physical Back/View button (SDL3 SDL_hidapi_steam_triton.c).
         (ButtonBit.view, StreamProtocol.PLAY_FLAG),
         (ButtonBit.menu, StreamProtocol.BACK_FLAG),
         (ButtonBit.l3, StreamProtocol.LS_CLK_FLAG),

@@ -253,10 +253,12 @@ extension EnetControlChannel {
             endFrequencyHz: u16(24),
             scriptId: payload[26]
         )
-        if !loggedFirstControllerHaptics {
-            loggedFirstControllerHaptics = true
+        if loggedControllerHapticKinds.insert(effect.kind).inserted {
+            let targetHex = String(effect.target, radix: 16)
+            let kindHex = String(effect.kind, radix: 16)
             Diag.info("first host controller haptics (0x5505): ctl=\(controllerNumber) "
-                + "target=0x\(String(effect.target, radix: 16)) kind=0x\(String(effect.kind, radix: 16))",
+                + "target=0x\(targetHex) kind=0x\(kindHex) gain=\(effect.gainDb) "
+                + "intensity=\(effect.intensity) durUs=\(effect.durationUs)",
                 Self.logCategory)
         }
         onSetControllerHaptics?(controllerNumber, effect)
