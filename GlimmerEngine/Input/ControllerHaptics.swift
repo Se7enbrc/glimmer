@@ -146,12 +146,14 @@ package final class ControllerHaptics: @unchecked Sendable {
 
     /// Raw-HID controllers use the side-channel path even if a stale GameController
     /// registration still occupies the same slot during a reconnect.
+    // Synchronous so a rumble drain triggered right after attach already sees
+    // the HID routing; callers are MainActor attach/detach, never this queue.
     package func registerHID(slot: UInt8) {
-        queue.async { [weak self] in self?.hidSlots.insert(slot) }
+        _ = queue.sync { hidSlots.insert(slot) }
     }
 
     package func unregisterHID(slot: UInt8) {
-        queue.async { [weak self] in self?.hidSlots.remove(slot) }
+        _ = queue.sync { hidSlots.remove(slot) }
     }
 
     // MARK: - Stream lifecycle (NativeBackend+Pipeline)

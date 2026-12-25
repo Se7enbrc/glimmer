@@ -162,6 +162,8 @@ extension InputForwarder {
         guard let slot = inputCore.reserveControllerSlot() else {
             Diag.notice("controller attach refused: all 16 slots occupied "
                 + "(\(gamepad.vendorName ?? "Unknown"))", "Controller")
+            // Keep it deferred so the next detach retries instead of losing the pad.
+            deferredGameControllers[id] = gamepad
             return
         }
         publishInputSnapshot()

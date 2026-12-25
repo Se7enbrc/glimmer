@@ -34,6 +34,8 @@ extension InputForwarder {
         deferredHIDControllers.removeValue(forKey: pad.id)
         guard let slot = inputCore.reserveControllerSlot() else {
             Diag.notice("HID attach refused: all 16 slots occupied (\(pad.name))", "Controller")
+            // Keep it deferred so the next detach retries instead of losing the pad.
+            deferredHIDControllers[pad.id] = pad
             return
         }
         publishInputSnapshot()
