@@ -42,7 +42,10 @@ final class InputSendThread: @unchecked Sendable {
             var request = Request(run: operation)
             return withUnsafeMutablePointer(to: &request) { pointer in
                 condition.lock()
-                precondition(!stopping)
+                if stopping {
+                    condition.unlock()
+                    return -2
+                }
                 if let last { last.pointee.next = pointer } else { first = pointer }
                 last = pointer
                 condition.broadcast()

@@ -386,6 +386,12 @@ struct InputCoreTests {
         sender.stop()
     }
 
+    @Test func syncAfterStopReturnsNotReadyInsteadOfTrapping() {
+        let sender = InputSendThread(realtime: false)
+        sender.stop()
+        #expect(sender.sync { 0 } == -2)
+    }
+
     @Test func focusReadinessAndSlotSnapshotsRejectLateCapture() {
         let (core, backend) = rig()
         core.receive(slot: 0, buttons: 1, analog: InputCore.neutral)

@@ -28,6 +28,7 @@ struct PairingCryptoTests {
         _ = try ControlTransport.clientIdentity(certPEM: identity.certPEM, keyPEM: identity.keyPEM)
         let certificate = try #require(PEM.certificate(identity.certPEM))
         #expect(try ControlTransport.acceptsHostCertificate(certificate, pinnedDER: PEM.der(identity.certPEM)))
+        #expect(try !ControlTransport.acceptsHostCertificate(certificate, pinnedDER: nil))
     }
 
     @Test func weakRSAProofAndPinnedCertificateAreRejected() async throws {

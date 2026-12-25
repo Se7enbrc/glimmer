@@ -18,6 +18,7 @@ final class AudioPacketWorker: @unchecked Sendable {
     private var queuedCount = 0
     private var running = false
     private var stopping = false
+    private var thread: Thread?
     private let consume: @Sendable ([UInt8], UInt64) -> Void
     private let configureThread: @Sendable () -> Void
 
@@ -40,6 +41,7 @@ final class AudioPacketWorker: @unchecked Sendable {
         let thread = Thread { [self] in run() }
         thread.name = "Glimmer.audioDecode"
         thread.qualityOfService = .userInteractive
+        self.thread = thread
         thread.start()
     }
 
@@ -77,7 +79,7 @@ final class AudioPacketWorker: @unchecked Sendable {
         requestStop()
         onStopping()
         condition.lock()
-        while running { condition.wait() }
+        while running && Thread.current !== thread { condition.wait() }
         head = 0
         queuedCount = 0
         condition.unlock()

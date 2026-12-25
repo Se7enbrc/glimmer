@@ -43,6 +43,19 @@ struct AudioWorkerTests {
         #expect(values.withLock { $0 } == [1, 2, 3])
     }
 
+    @Test func stopFromWorkerThreadDoesNotSelfDeadlock() async {
+        let done = DispatchSemaphore(value: 0)
+        let holder = OSAllocatedUnfairLock<AudioPacketWorker?>(initialState: nil)
+        let worker = AudioPacketWorker(configureThread: {}, consume: { _, _ in
+            holder.withLock { $0?.stop() }
+            done.signal()
+        })
+        holder.withLock { $0 = worker }
+        worker.start()
+        #expect(worker.enqueue([1], count: 1, arrival: 0))
+        #expect(await done.waitAsync(for: .seconds(2)) == .success)
+    }
+
     @Test func stopJoinsInFlightDecodeAndRestartDiscardsOldPackets() async {
         let entered = DispatchSemaphore(value: 0)
         let release = DispatchSemaphore(value: 0)
