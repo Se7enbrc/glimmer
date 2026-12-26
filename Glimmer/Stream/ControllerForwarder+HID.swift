@@ -89,8 +89,8 @@ extension InputForwarder {
             inputCore.removeLayout(slot: attached.slot)
             inputCore.current[attached.slot] = nil
             inputCore.updateChord(slot: attached.slot, held: false, invalidate: true)
+            inputCore.unregisterHID(slot: attached.slot)
         }
-        inputCore.unregisterHID(slot: attached.slot)
         pad.capture.setHandler(nil)
         nintendoControllerTypes[attached.slot] = nil
         resetControllerMouse(slot: attached.slot)

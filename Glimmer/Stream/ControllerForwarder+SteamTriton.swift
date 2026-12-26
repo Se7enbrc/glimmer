@@ -122,8 +122,8 @@ extension InputForwarder {
         inputCore.withLock {
             inputCore.current[attached.slot] = nil
             inputCore.updateChord(slot: attached.slot, held: false, invalidate: true)
+            inputCore.unregisterHID(slot: attached.slot)
         }
-        inputCore.unregisterHID(slot: attached.slot)
         resetControllerMouse(slot: attached.slot)
         device.setStateHandler(nil)
         ControllerMotion.shared.unregister(slot: attached.slot)

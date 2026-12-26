@@ -233,7 +233,6 @@ struct SteamTritonTests {
         buf[offset + 2] = UInt8((value >> 16) & 0xFF)
         buf[offset + 3] = UInt8((value >> 24) & 0xFF)
     }
-}
 
     @Test("Ownership requires Steam branding or an exact connected-device name, not bare Valve")
     func ownsGameControllerPredicate() {
@@ -256,3 +255,4 @@ struct SteamTritonTests {
         #expect(SteamTritonManager.isDuplicateVirtualXbox(hasTriton: true, vendorID: 0x045E,
                                                           productID: 0x028E, transport: " virtual "))
     }
+}
