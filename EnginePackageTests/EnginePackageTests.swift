@@ -52,12 +52,7 @@ extension EnginePackageTests {
 }
 
 struct PublicAudioBoundaryTests {
-    @Test func explicitOutputAdapterConnectsTheSharedAudioSink() {
-        // The decoder is backed by the system Opus converter. Some headless
-        // macOS hosts (observed on 27.3) report no Opus converter at all, in
-        // which case initialize legitimately returns -1 before any platform
-        // code runs. Probe the same format NativeOpusLane builds and only
-        // assert the adapter path when the OS can actually decode Opus.
+    private static var hasSystemOpusConverter: Bool {
         var probe = AudioStreamBasicDescription(
             mSampleRate: 48_000, mFormatID: kAudioFormatOpus, mFormatFlags: 0,
             mBytesPerPacket: 0, mFramesPerPacket: 240, mBytesPerFrame: 0,
@@ -65,10 +60,16 @@ struct PublicAudioBoundaryTests {
         guard let probeInput = AVAudioFormat(streamDescription: &probe),
               let probeOutput = AVAudioFormat(commonFormat: .pcmFormatFloat32,
                                               sampleRate: 48_000,
-                                              channels: 2, interleaved: true),
-              AVAudioConverter(from: probeInput, to: probeOutput) != nil else {
-            return
-        }
+                                              channels: 2, interleaved: true) else { return false }
+        return AVAudioConverter(from: probeInput, to: probeOutput) != nil
+    }
+
+    @Test(.enabled(if: Self.hasSystemOpusConverter))
+    func explicitOutputAdapterConnectsTheSharedAudioSink() {
+        // The decoder is backed by the system Opus converter. Some headless
+        // macOS hosts (observed on 27.3) report no Opus converter at all, in
+        // which case initialize legitimately returns -1 before any platform
+        // code runs. The gate above reports a visible skip on such hosts.
         let platform = AudioPlatform(makeOutput: { format in
             AudioOutput(storage: AudioRenderStorage(channels: Int(format.channelCount)),
                 sampleRate: format.sampleRate, channels: format.channelCount, latencyMs: 0,

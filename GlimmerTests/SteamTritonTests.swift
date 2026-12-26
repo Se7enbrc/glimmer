@@ -234,3 +234,25 @@ struct SteamTritonTests {
         buf[offset + 3] = UInt8((value >> 24) & 0xFF)
     }
 }
+
+    @Test("Ownership requires Steam branding or an exact connected-device name, not bare Valve")
+    func ownsGameControllerPredicate() {
+        #expect(SteamTritonManager.ownsGameController(vendorName: "Steam Controller", productCategory: "gamepad",
+                                                      connectedDeviceNames: [], hasConnectedDevices: true))
+        #expect(SteamTritonManager.ownsGameController(vendorName: "Other", productCategory: "steam gamepad",
+                                                      connectedDeviceNames: [], hasConnectedDevices: true))
+        #expect(SteamTritonManager.ownsGameController(vendorName: "Steam Controller Puck", productCategory: "gamepad",
+                                                      connectedDeviceNames: ["Steam Controller Puck"], hasConnectedDevices: true))
+        #expect(!SteamTritonManager.ownsGameController(vendorName: "Valve Index Controller", productCategory: "gamepad",
+                                                       connectedDeviceNames: ["Steam Controller Puck"], hasConnectedDevices: true))
+        #expect(!SteamTritonManager.ownsGameController(vendorName: "Steam Controller", productCategory: "gamepad",
+                                                       connectedDeviceNames: [], hasConnectedDevices: false))
+    }
+
+    @Test("Virtual Xbox detection uses named constants and trims transport whitespace")
+    func virtualXboxTransportTrimming() {
+        #expect(SteamTritonManager.microsoftVendorID == 0x045E)
+        #expect(SteamTritonManager.xbox360ProductID == 0x028E)
+        #expect(SteamTritonManager.isDuplicateVirtualXbox(hasTriton: true, vendorID: 0x045E,
+                                                          productID: 0x028E, transport: " virtual "))
+    }

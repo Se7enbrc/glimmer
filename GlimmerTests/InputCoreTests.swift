@@ -200,7 +200,7 @@ struct InputCoreTests {
         let start = ProcessInfo.processInfo.systemUptime
         core.withLock {
             core.snapshot.nintendoSlots = [0]
-            core.hidRegistrations[0] = token
+            core.hidRegistrations[0] = InputCore.HIDRegistration(token: token, disablesMouseMode: false)
         }
         defer { core.resetControllerMouse() }
         let queue = DispatchQueue(label: "test.controller.capture")
@@ -268,7 +268,7 @@ struct InputCoreTests {
 
     @Test func disabledMouseModeKeepsControllerButtonsAndUsesMouseForDualTouchpad() {
         let (core, backend) = rig()
-        _ = core.withLock { core.mouseModeDisabledSlots.insert(0) }
+        core.registerHID(slot: 0, token: UUID(), disablesMouseMode: true)
         defer { core.resetControllerMouse() }
         let lifted = DualTouchpadContact()
         let center = DualTouchpadContact(touching: true, x: 0.5, y: 0.5, pressure: 1)
@@ -289,7 +289,7 @@ struct InputCoreTests {
         let backend = InputRecordingBackend()
         backend.supportsControllerModel = true
         core.publish(.init(ready: true, focused: true, mask: 1), backend: backend)
-        _ = core.withLock { core.mouseModeDisabledSlots.insert(0) }
+        core.registerHID(slot: 0, token: UUID(), disablesMouseMode: true)
         let left = DualTouchpadContact(touching: true, x: 0.25, y: 0.5, pressure: 1)
         let right = DualTouchpadContact(touching: true, x: 0.75, y: 0.5, pressure: 1)
         core.forwardDualTouchpad(slot: 0, left: left, right: right, now: 1)
@@ -518,11 +518,35 @@ struct InputCoreTests {
         capture.setHandler(nil)
     }
 
+    @Test func hidRegistrationAndMouseModeSuppressionAreClearedTogetherOnUnregister() {
+        let core = InputCore()
+        let token = UUID()
+        core.registerHID(slot: 3, token: token, disablesMouseMode: true)
+        #expect(core.withLock { core.hidRegistrations[3]?.token == token })
+        #expect(core.isMouseModeDisabled(slot: 3))
+        core.unregisterHID(slot: 3)
+        #expect(core.withLock { core.hidRegistrations[3] == nil })
+        #expect(!core.isMouseModeDisabled(slot: 3))
+        // A generic HID registration must not suppress mouse mode.
+        core.registerHID(slot: 3, token: token, disablesMouseMode: false)
+        #expect(!core.isMouseModeDisabled(slot: 3))
+        core.unregisterHID(slot: 3)
+        #expect(core.withLock { core.hidRegistrations[3] == nil })
+    }
+
+    @Test func reserveControllerSlotRefusesSeventeenthPad() throws {
+        let core = InputCore()
+        var slots: [UInt8] = []
+        for _ in 0..<16 { slots.append(try #require(core.reserveControllerSlot())) }
+        #expect(slots.count == 16)
+        #expect(core.reserveControllerSlot() == nil)
+    }
+
     @Test func lateRawCallbackCannotPressIntoAReusedSlot() {
         let (core, backend) = rig()
         let retired = UUID()
         let replacement = UUID()
-        core.withLock { core.hidRegistrations[0] = replacement }
+        core.registerHID(slot: 0, token: replacement, disablesMouseMode: false)
         core.receiveHID(slot: 0, token: retired, buttons: 1, analog: InputCore.neutral,
                         capturedAt: ProcessInfo.processInfo.systemUptime)
         #expect(backend.calls.isEmpty)

@@ -68,28 +68,41 @@ final class SteamTritonManager {
     /// True if a macOS `GCController` corresponds to an active native Triton HID device
     /// so `ControllerForwarder` does not attach a duplicate Xbox-style controller slot.
     func ownsGameController(_ gamepad: GCController) -> Bool {
+        Self.ownsGameController(vendorName: gamepad.vendorName, productCategory: gamepad.productCategory,
+                                connectedDeviceNames: devices.values.filter(\.isConnected).map(\.name),
+                                hasConnectedDevices: hasConnectedDevices)
+    }
+
+    nonisolated static func ownsGameController(vendorName: String?, productCategory: String,
+                                               connectedDeviceNames: [String], hasConnectedDevices: Bool) -> Bool {
         guard hasConnectedDevices else { return false }
-        let vendor = (gamepad.vendorName ?? "").lowercased()
-        let category = gamepad.productCategory.lowercased()
-        if vendor.contains("steam") || vendor.contains("valve") || category.contains("steam") { return true }
-        return devices.values.contains {
-            $0.isConnected && Self.namesMatch(gamepad.vendorName, $0.name)
-        }
+        // A bare "valve" vendor substring is too broad: require a Steam-specific
+        // brand/category or an exact name match against a connected Triton device.
+        let vendor = (vendorName ?? "").lowercased()
+        if vendor.contains("steam") || productCategory.lowercased().contains("steam") { return true }
+        return connectedDeviceNames.contains { Self.namesMatch(vendorName, $0) }
     }
 
     /// Steam creates a virtual Xbox 360 pad while the native Triton puck is active.
     /// It is another view of the same controller, not an additional host gamepad.
     func ownsHIDDevice(_ device: IOHIDDevice) -> Bool {
-        let vendor = (IOHIDDeviceGetProperty(device, kIOHIDVendorIDKey as CFString) as? NSNumber)?.intValue ?? 0
-        let product = (IOHIDDeviceGetProperty(device, kIOHIDProductIDKey as CFString) as? NSNumber)?.intValue ?? 0
-        let transport = (IOHIDDeviceGetProperty(device, kIOHIDTransportKey as CFString) as? String) ?? ""
+        guard let vendor = (IOHIDDeviceGetProperty(device, kIOHIDVendorIDKey as CFString) as? NSNumber)?.intValue,
+              let product = (IOHIDDeviceGetProperty(device, kIOHIDProductIDKey as CFString) as? NSNumber)?.intValue else {
+            return false
+        }
+        let transport = ((IOHIDDeviceGetProperty(device, kIOHIDTransportKey as CFString) as? String) ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         return Self.isDuplicateVirtualXbox(hasTriton: hasConnectedDevices,
                                            vendorID: vendor, productID: product, transport: transport)
     }
 
+    nonisolated static let microsoftVendorID = 0x045E
+    nonisolated static let xbox360ProductID = 0x028E
+
     nonisolated static func isDuplicateVirtualXbox(hasTriton: Bool, vendorID: Int, productID: Int,
                                                    transport: String) -> Bool {
-        hasTriton && vendorID == 0x045E && productID == 0x028E && transport.lowercased() == "virtual"
+        hasTriton && vendorID == Self.microsoftVendorID && productID == Self.xbox360ProductID
+            && transport.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "virtual"
     }
 
     nonisolated static func namesMatch(_ first: String?, _ second: String?) -> Bool {

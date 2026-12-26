@@ -59,6 +59,7 @@ struct ControllerStartupTests {
 }
 
 final class ControllerStartupBackend: StreamingBackend {
+    var supportsControllerModel: Bool { false }
     enum Event: Equatable {
         case arrival(UInt8, UInt8)
         case controller(Int16, Int16, Int32)

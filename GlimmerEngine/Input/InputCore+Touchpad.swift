@@ -81,7 +81,7 @@ extension InputCore {
     }
 
     package func usesTouchpadMouseFallback(slot: UInt8) -> Bool {
-        mouseModeDisabledSlots.contains(slot) && backend?.supportsControllerModel != true
+        hidRegistrations[slot]?.disablesMouseMode == true && backend?.supportsControllerModel != true
     }
 
     package func releaseControllerTouches(slot: UInt8? = nil) {

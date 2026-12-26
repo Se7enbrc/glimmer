@@ -80,8 +80,10 @@ final class AudioPacketWorker: @unchecked Sendable {
         onStopping()
         condition.lock()
         while running && Thread.current !== thread { condition.wait() }
-        head = 0
-        queuedCount = 0
+        if Thread.current !== thread {
+            head = 0
+            queuedCount = 0
+        }
         condition.unlock()
     }
 
@@ -111,6 +113,8 @@ final class AudioPacketWorker: @unchecked Sendable {
         #endif
         condition.lock()
         running = false
+        head = 0
+        queuedCount = 0
         condition.broadcast()
         condition.unlock()
     }

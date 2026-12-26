@@ -50,10 +50,7 @@ extension InputForwarder {
         SteamTritonManager.shared.register(slot: slot, device: device)
         if isReady { sendArrival(slot: slot, arrival) }
         let token = UUID()
-        inputCore.withLock {
-            inputCore.hidRegistrations[slot] = token
-            inputCore.mouseModeDisabledSlots.insert(slot)
-        }
+        inputCore.registerHID(slot: slot, token: token, disablesMouseMode: true)
         device.setStateHandler { [inputCore] state, timestamp in
             inputCore.receiveHID(slot: slot, token: token, buttons: state.buttons,
                                  analog: state.analog, capturedAt: timestamp,
@@ -91,7 +88,7 @@ extension InputForwarder {
         let hasAttachedGameController = gameControllerIDs.contains { id in
             attachedControllers[id] != nil
         }
-        if !deferredGameControllers.isEmpty || hasAttachedGameController {
+        if hasAttachedGameController {
             deferredHIDControllers.removeAll()
         } else {
             for (id, pad) in Array(deferredHIDControllers) where livePads.contains(id) {
@@ -123,11 +120,10 @@ extension InputForwarder {
         streamControls?.controllerRemoved(slot: attached.slot)
         inputCore.releaseControllerTouches(slot: attached.slot)
         inputCore.withLock {
-            inputCore.hidRegistrations[attached.slot] = nil
-            inputCore.mouseModeDisabledSlots.remove(attached.slot)
             inputCore.current[attached.slot] = nil
             inputCore.updateChord(slot: attached.slot, held: false, invalidate: true)
         }
+        inputCore.unregisterHID(slot: attached.slot)
         resetControllerMouse(slot: attached.slot)
         device.setStateHandler(nil)
         ControllerMotion.shared.unregister(slot: attached.slot)
@@ -137,7 +133,7 @@ extension InputForwarder {
         gamepadMask &= ~(UInt16(1) << attached.slot)
         if quitChordDwellSlot == attached.slot { cancelQuitChordDwell(reason: "Steam Triton detached") }
         if isReady && sendFinal { sendControllerRemoval(slot: attached.slot) }
-        if sendFinal && !SteamTritonManager.shared.hasConnectedDevices { attachDeferredControllers() }
+        if sendFinal { attachDeferredControllers() }
     }
 
     func releaseSteamTriton() {

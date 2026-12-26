@@ -60,7 +60,24 @@ package final class InputCore: @unchecked Sendable {
             self.extras = extras
         }
     }
-    package var hidRegistrations: [UInt8: UUID] = [:]
+    package struct HIDRegistration: Equatable {
+        package let token: UUID
+        package let disablesMouseMode: Bool
+        package init(token: UUID, disablesMouseMode: Bool) {
+            self.token = token
+            self.disablesMouseMode = disablesMouseMode
+        }
+    }
+    package var hidRegistrations: [UInt8: HIDRegistration] = [:]
+    package func registerHID(slot: UInt8, token: UUID, disablesMouseMode: Bool) {
+        withLock { hidRegistrations[slot] = HIDRegistration(token: token, disablesMouseMode: disablesMouseMode) }
+    }
+    package func unregisterHID(slot: UInt8) {
+        _ = withLock { hidRegistrations.removeValue(forKey: slot) }
+    }
+    package func isMouseModeDisabled(slot: UInt8) -> Bool {
+        withLock { hidRegistrations[slot]?.disablesMouseMode == true }
+    }
     package var controllers: [ObjectIdentifier: ControllerSample] = [:]
     package var pendingTouchReleases: [(slot: UInt8, finger: ControllerTouchpadFinger)] = []
     package var touchpadStates: [UInt8: ControllerTouchpadState] = [:]
@@ -69,9 +86,6 @@ package final class InputCore: @unchecked Sendable {
     }
     package var controllerMousePlan = ControllerMousePlan()
     package var controllerMouseStates: [UInt8: ControllerMouseState] = [:]
-    /// Slots that keep controller buttons in 1:1 mode while their trackpads use mouse events
-    /// on hosts without model-aware controller arrivals.
-    package var mouseModeDisabledSlots: Set<UInt8> = []
     package var heldMouseButtons: Set<Int32> = []
     package var mousePollingGeneration: UInt64 = 0
     package var controllerMouseTimer: DispatchSourceTimer?

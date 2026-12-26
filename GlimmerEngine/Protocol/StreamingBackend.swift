@@ -401,8 +401,6 @@ package protocol StreamingBackend: AnyObject, Sendable {
 }
 
 extension StreamingBackend {
-    package var supportsControllerModel: Bool { false }
-
     /// Default: no control-stream health to report. Backends with an ENet
     /// control channel (NativeBackend) override this; a future C backend would
     /// inherit nil rather than be forced to fabricate the numbers.
