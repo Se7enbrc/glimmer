@@ -140,6 +140,7 @@ extension VideoDecoder {
 
     nonisolated func tearDownDecompressionSession() {
         if let session = decompressionSession {
+            VTDecompressionSessionWaitForAsynchronousFrames(session)
             VTDecompressionSessionInvalidate(session)
         }
         decompressionSession = nil

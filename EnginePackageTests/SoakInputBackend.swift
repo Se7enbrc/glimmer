@@ -7,6 +7,7 @@ import Testing
 @testable import GlimmerEngine
 
 final class SoakInputBackend: StreamingBackend {
+    var supportsControllerModel: Bool { false }
     enum Edge: Hashable {
         case key(Int16)
         case mouse(Int32)

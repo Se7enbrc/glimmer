@@ -51,7 +51,8 @@ struct InputLatencyTests {
         var state = ControllerMouseState(isMouse: true)
         state.analog = GamepadAnalog(leftTrigger: 0, rightTrigger: 0, leftStickX: 0,
                                      leftStickY: 0, rightStickX: 32767, rightStickY: 0)
-        core.withLock { core.hidRegistrations[0] = token; core.controllerMouseStates[0] = state }
+        core.registerHID(slot: 0, token: token, disablesMouseMode: false)
+        core.withLock { core.controllerMouseStates[0] = state }
         InputTimingContext.begin(source: .rawHID, timestamp: 1)
         core.receiveHID(slot: 0, token: token, buttons: 0, analog: state.analog, capturedAt: 1)
         #expect(core.withLock { core.mouseTimings.isEmpty })

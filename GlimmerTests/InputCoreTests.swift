@@ -200,7 +200,7 @@ struct InputCoreTests {
         let start = ProcessInfo.processInfo.systemUptime
         core.withLock {
             core.snapshot.nintendoSlots = [0]
-            core.hidRegistrations[0] = token
+            core.hidRegistrations[0] = InputCore.HIDRegistration(token: token, disablesMouseMode: false)
         }
         defer { core.resetControllerMouse() }
         let queue = DispatchQueue(label: "test.controller.capture")
@@ -239,6 +239,64 @@ struct InputCoreTests {
         #expect(backend.pointer.last == .button(action: Int8(StreamProtocol.BUTTON_ACTION_RELEASE), button: 1))
         #expect(backend.calls.last?.buttons == StreamProtocol.A_FLAG)
         #expect(core.withLock { core.releases.pending.isEmpty })
+    }
+
+    @Test func dualTouchpadMouseModeUsesExplicitContactsAndClicks() {
+        let (core, backend) = rig()
+        core.withLock { core.controllerMouseStates[0] = ControllerMouseState(isMouse: true) }
+        defer { core.resetControllerMouse() }
+        let lifted = DualTouchpadContact()
+        let center = DualTouchpadContact(touching: true, x: 0.5, y: 0.5, pressure: 1)
+        core.forwardDualTouchpad(slot: 0, left: center, right: lifted, clicked: true, now: 1)
+        let moved = DualTouchpadContact(touching: true, x: 0.6, y: 0.5, pressure: 1)
+        core.forwardDualTouchpad(slot: 0, left: moved, right: lifted, clicked: true, now: 1.02)
+        #expect(backend.touches.isEmpty)
+        #expect(backend.mouseMoves.count == 1)
+        #expect(backend.pointer.contains(.button(action: Int8(StreamProtocol.BUTTON_ACTION_PRESS),
+                                                 button: StreamProtocol.BUTTON_LEFT)))
+    }
+
+    @Test func dualTouchpadGameModeKeepsIndependentTouchpads() {
+        let (core, backend) = rig()
+        let left = DualTouchpadContact(touching: true, x: 0.25, y: 0.5, pressure: 1)
+        let right = DualTouchpadContact(touching: true, x: 0.75, y: 0.5, pressure: 1)
+        core.forwardDualTouchpad(slot: 0, left: left, right: right, now: 1)
+        #expect(backend.touches.count == 2)
+        #expect(Set(backend.touches.map(\.pointerId)).count == 2)
+        #expect(backend.mouseMoves.isEmpty)
+    }
+
+    @Test func disabledMouseModeKeepsControllerButtonsAndUsesMouseForDualTouchpad() {
+        let (core, backend) = rig()
+        core.registerHID(slot: 0, token: UUID(), disablesMouseMode: true)
+        defer { core.resetControllerMouse() }
+        let lifted = DualTouchpadContact()
+        let center = DualTouchpadContact(touching: true, x: 0.5, y: 0.5, pressure: 1)
+        core.forwardDualTouchpad(slot: 0, left: center, right: lifted, clicked: true, now: 1)
+        let moved = DualTouchpadContact(touching: true, x: 0.6, y: 0.5, pressure: 1)
+        core.forwardDualTouchpad(slot: 0, left: moved, right: lifted, clicked: true, now: 1.02)
+        #expect(backend.touches.isEmpty)
+        #expect(backend.mouseMoves.count == 1)
+        #expect(backend.pointer.contains(.button(action: Int8(StreamProtocol.BUTTON_ACTION_PRESS),
+                                                 button: StreamProtocol.BUTTON_LEFT)))
+        core.receive(slot: 0, buttons: StreamProtocol.A_FLAG | StreamProtocol.STEAM_LEFT_TOUCHPAD_FLAG,
+                     analog: InputCore.neutral)
+        #expect(backend.calls.last?.buttons == StreamProtocol.A_FLAG)
+    }
+
+    @Test func modelCapableHostKeepsNativeDualTouchpadEvents() {
+        let core = InputCore()
+        let backend = InputRecordingBackend()
+        backend.supportsControllerModel = true
+        core.publish(.init(ready: true, focused: true, mask: 1), backend: backend)
+        core.registerHID(slot: 0, token: UUID(), disablesMouseMode: true)
+        let left = DualTouchpadContact(touching: true, x: 0.25, y: 0.5, pressure: 1)
+        let right = DualTouchpadContact(touching: true, x: 0.75, y: 0.5, pressure: 1)
+        core.forwardDualTouchpad(slot: 0, left: left, right: right, now: 1)
+        #expect(backend.touches.count == 2)
+        #expect(backend.mouseMoves.isEmpty)
+        core.receive(slot: 0, buttons: StreamProtocol.STEAM_LEFT_TOUCHPAD_FLAG, analog: InputCore.neutral)
+        #expect(backend.calls.last?.buttons == StreamProtocol.STEAM_LEFT_TOUCHPAD_FLAG)
     }
 
     @Test func nintendoChordReleasesUseMappedAcceptedButtons() {
@@ -326,6 +384,12 @@ struct InputCoreTests {
         sender.schedule(deadline: .now()) { sender.stop(); fired.signal() }
         #expect(fired.wait(timeout: .now() + 2) == .success)
         sender.stop()
+    }
+
+    @Test func syncAfterStopReturnsNotReadyInsteadOfTrapping() {
+        let sender = InputSendThread(realtime: false)
+        sender.stop()
+        #expect(sender.sync { 0 } == -2)
     }
 
     @Test func focusReadinessAndSlotSnapshotsRejectLateCapture() {
@@ -454,11 +518,35 @@ struct InputCoreTests {
         capture.setHandler(nil)
     }
 
+    @Test func hidRegistrationAndMouseModeSuppressionAreClearedTogetherOnUnregister() {
+        let core = InputCore()
+        let token = UUID()
+        core.registerHID(slot: 3, token: token, disablesMouseMode: true)
+        #expect(core.withLock { core.hidRegistrations[3]?.token == token })
+        #expect(core.isMouseModeDisabled(slot: 3))
+        core.unregisterHID(slot: 3)
+        #expect(core.withLock { core.hidRegistrations[3] == nil })
+        #expect(!core.isMouseModeDisabled(slot: 3))
+        // A generic HID registration must not suppress mouse mode.
+        core.registerHID(slot: 3, token: token, disablesMouseMode: false)
+        #expect(!core.isMouseModeDisabled(slot: 3))
+        core.unregisterHID(slot: 3)
+        #expect(core.withLock { core.hidRegistrations[3] == nil })
+    }
+
+    @Test func reserveControllerSlotRefusesSeventeenthPad() throws {
+        let core = InputCore()
+        var slots: [UInt8] = []
+        for _ in 0..<16 { slots.append(try #require(core.reserveControllerSlot())) }
+        #expect(slots.count == 16)
+        #expect(core.reserveControllerSlot() == nil)
+    }
+
     @Test func lateRawCallbackCannotPressIntoAReusedSlot() {
         let (core, backend) = rig()
         let retired = UUID()
         let replacement = UUID()
-        core.withLock { core.hidRegistrations[0] = replacement }
+        core.registerHID(slot: 0, token: replacement, disablesMouseMode: false)
         core.receiveHID(slot: 0, token: retired, buttons: 1, analog: InputCore.neutral,
                         capturedAt: ProcessInfo.processInfo.systemUptime)
         #expect(backend.calls.isEmpty)

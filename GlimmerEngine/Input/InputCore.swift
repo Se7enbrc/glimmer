@@ -60,7 +60,24 @@ package final class InputCore: @unchecked Sendable {
             self.extras = extras
         }
     }
-    package var hidRegistrations: [UInt8: UUID] = [:]
+    package struct HIDRegistration: Equatable {
+        package let token: UUID
+        package let disablesMouseMode: Bool
+        package init(token: UUID, disablesMouseMode: Bool) {
+            self.token = token
+            self.disablesMouseMode = disablesMouseMode
+        }
+    }
+    package var hidRegistrations: [UInt8: HIDRegistration] = [:]
+    package func registerHID(slot: UInt8, token: UUID, disablesMouseMode: Bool) {
+        withLock { hidRegistrations[slot] = HIDRegistration(token: token, disablesMouseMode: disablesMouseMode) }
+    }
+    package func unregisterHID(slot: UInt8) {
+        _ = withLock { hidRegistrations.removeValue(forKey: slot) }
+    }
+    package func isMouseModeDisabled(slot: UInt8) -> Bool {
+        withLock { hidRegistrations[slot]?.disablesMouseMode == true }
+    }
     package var controllers: [ObjectIdentifier: ControllerSample] = [:]
     package var pendingTouchReleases: [(slot: UInt8, finger: ControllerTouchpadFinger)] = []
     package var touchpadStates: [UInt8: ControllerTouchpadState] = [:]
@@ -191,13 +208,17 @@ package final class InputCore: @unchecked Sendable {
             return
         }
         releases.hold(.controller(slot))
+        // Triton trackpad clicks are already sent as mouse buttons.
+        let hostButtons = usesTouchpadMouseFallback(slot: slot)
+            ? buttons & ~(StreamProtocol.STEAM_LEFT_TOUCHPAD_FLAG | StreamProtocol.STEAM_RIGHT_TOUCHPAD_FLAG)
+            : buttons
         let result = backend?.sendMultiController(num: Int16(slot), mask: Int16(bitPattern: snapshot.mask),
-                                                  buttons: buttons, analog: analog) ?? -2
+                                                  buttons: hostButtons, analog: analog) ?? -2
         record("LiSendMultiControllerEvent", result)
         if result == 0 {
-            self.buttons[slot] = buttons
+            self.buttons[slot] = hostButtons
             analogs[slot] = analog
-            if buttons == 0 && analog == Self.neutral { releases.accepted(.controller(slot)) }
+            if hostButtons == 0 && analog == Self.neutral { releases.accepted(.controller(slot)) }
         } else {
             releases.release(.controller(slot))
         }

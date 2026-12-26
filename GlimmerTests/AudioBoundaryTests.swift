@@ -11,6 +11,12 @@ import Testing
 struct AudioBoundaryTests {
     private let settings = IsolatedDefaults()
 
+    @Test func halDisposalOrderDisposesOutputFirst() {
+        let output: Int = 10
+        #expect(AudioHALOutput.disposalOrder(output: output, units: [1, 2, output]) == [output, 2, 1])
+        #expect(AudioHALOutput.disposalOrder(output: nil as Int?, units: [1, 2]) == [2, 1])
+    }
+
     @Test func sharedOutputRetainsTheMacAdapterUntilItsLastOwnerReleasesIt() throws {
         var adapter: AudioHALOutput? = AudioHALOutput(channels: 2)
         weak let observedAdapter = adapter

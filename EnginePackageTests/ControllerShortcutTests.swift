@@ -197,6 +197,7 @@ struct ControllerShortcutTests {
     }
 
     private final class PulseBackend: StreamingBackend {
+        var supportsControllerModel: Bool { false }
         struct Event: Equatable {
             let slot: Int16
             let buttons: Int32

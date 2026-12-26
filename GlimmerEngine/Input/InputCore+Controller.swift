@@ -5,7 +5,7 @@ import Foundation
 
 extension InputCore {
     package func controllerToken(slot: UInt8) -> UUID? {
-        withLock { controllers.values.first { $0.slot == slot }?.token ?? hidRegistrations[slot] }
+        withLock { controllers.values.first { $0.slot == slot }?.token ?? hidRegistrations[slot]?.token }
     }
 
     // Called under the receive lock; ordinary gameplay does not construct a local-navigation sample.
@@ -117,10 +117,13 @@ extension InputCore {
                             extras: SIMD2<UInt64> = .zero,
                             dualTouchpad: (left: DualTouchpadContact, right: DualTouchpadContact)? = nil) {
         withLock {
-            guard hidRegistrations[slot] == token, capturedAt >= snapshot.acceptEventsAfter else { return }
+            guard hidRegistrations[slot]?.token == token, capturedAt >= snapshot.acceptEventsAfter else { return }
             receive(slot: slot, buttons: buttons, analog: analog, capturedAt: capturedAt, extras: extras)
             if let dualTouchpad {
-                forwardDualTouchpadLocked(slot: slot, left: dualTouchpad.left, right: dualTouchpad.right)
+                let clicked = buttons & (StreamProtocol.STEAM_LEFT_TOUCHPAD_FLAG
+                    | StreamProtocol.STEAM_RIGHT_TOUCHPAD_FLAG) != 0
+                forwardDualTouchpadLocked(slot: slot, left: dualTouchpad.left, right: dualTouchpad.right,
+                                          clicked: clicked, now: capturedAt)
             }
             retainMouseTiming(slot: slot)
         }

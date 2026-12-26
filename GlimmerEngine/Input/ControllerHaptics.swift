@@ -19,6 +19,7 @@ package final class ControllerHaptics: @unchecked Sendable {
         var gameControllerSlots: Set<UInt8>
         var suspended: Bool
         var quiesced: Bool
+        var hidSlots: Set<UInt8> = []
     }
 
     package struct DrainActions {
@@ -74,6 +75,7 @@ package final class ControllerHaptics: @unchecked Sendable {
     /// (Internal for the +Actuation split, which owns all mutation of the
     /// PadHaptics boxes; this file only inserts/removes mappings.)
     package var pads: [UInt8: PadHaptics] = [:]
+    private var hidSlots: Set<UInt8> = []
     /// Ordinary background playback parks motors; Mini Player retains feedback while another app is active.
     private var suspended = false
     private var activationGate = ActivationGate()
@@ -140,6 +142,18 @@ package final class ControllerHaptics: @unchecked Sendable {
             guard let self, let pad = self.pads.removeValue(forKey: slot) else { return }
             self.teardown(pad: pad, slot: slot, why: "controller detached")
         }
+    }
+
+    /// Raw-HID controllers use the side-channel path even if a stale GameController
+    /// registration still occupies the same slot during a reconnect.
+    /// Synchronous so a rumble drain triggered right after attach already sees
+    /// the HID routing; callers are MainActor attach/detach, never this queue.
+    package func registerHID(slot: UInt8) {
+        _ = queue.sync { hidSlots.insert(slot) }
+    }
+
+    package func unregisterHID(slot: UInt8) {
+        _ = queue.sync { hidSlots.remove(slot) }
     }
 
     // MARK: - Stream lifecycle (NativeBackend+Pipeline)
@@ -305,7 +319,7 @@ package final class ControllerHaptics: @unchecked Sendable {
         let drain = PendingDrain(rumble: pending, submittedAt: submittedAt, triggers: pendingTriggers,
                                  lights: pendingLight, playerLEDs: pendingPlayerLeds,
                                  gameControllerSlots: Set(pads.keys), suspended: suspended || lock.withLock { !ownsInput },
-                                 quiesced: quiesced || lock.withLock { !feedbackEnabled })
+                                 quiesced: quiesced || lock.withLock { !feedbackEnabled }, hidSlots: hidSlots)
         let actions = DrainActions(
             light: { self.applyLight(slot: $0, red: $1.red, green: $1.green, blue: $1.blue) },
             playerLEDs: { self.applyPlayerLEDs(slot: $0, solidMask: $1) },
@@ -350,12 +364,14 @@ package final class ControllerHaptics: @unchecked Sendable {
         for (slot, color) in drain.lights { actions.light(slot, color) }
         for (slot, mask) in drain.playerLEDs { actions.playerLEDs(slot, mask) }
         guard !drain.suspended else { return }
-        let hidRumble = drain.rumble.filter { !drain.gameControllerSlots.contains($0.key) }
+        let hidRumble = drain.rumble.filter {
+            !drain.gameControllerSlots.contains($0.key) || drain.hidSlots.contains($0.key)
+        }
         if !hidRumble.isEmpty {
             let hidTimes = drain.submittedAt.filter { hidRumble[$0.key] != nil }
             actions.hidRumble(hidRumble, hidTimes)
         }
-        for (slot, motors) in drain.rumble { actions.rumble(slot, motors) }
+        for (slot, motors) in drain.rumble where !drain.hidSlots.contains(slot) { actions.rumble(slot, motors) }
         for (slot, motors) in drain.triggers { actions.triggers(slot, motors) }
     }
 

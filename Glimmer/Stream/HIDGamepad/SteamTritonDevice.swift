@@ -33,6 +33,8 @@ final class SteamTritonDevice: @unchecked Sendable {
     private var rumbleTimer: DispatchSourceTimer?
     private var rumbleLow: UInt16 = 0
     private var rumbleHigh: UInt16 = 0
+    private var loggedOutputReportSuccess = false
+    private var loggedOutputReportErrors: Set<Int32> = []
 
     init(device: IOHIDDevice, id: UInt64, productID: Int, name: String) {
         self.device = device
@@ -348,10 +350,23 @@ final class SteamTritonDevice: @unchecked Sendable {
     private func sendOutputReport(_ report: [UInt8]) {
         guard !report.isEmpty else { return }
         let reportID = CFIndex(report[0])
-        report.withUnsafeBufferPointer { buf in
-            guard let base = buf.baseAddress else { return }
+        let rc: IOReturn = report.withUnsafeBufferPointer { buf in
+            guard let base = buf.baseAddress else { return kIOReturnBadArgument }
             // Numbered HID output reports (0x80..0x85) include the leading report ID byte.
-            _ = IOHIDDeviceSetReport(device, kIOHIDReportTypeOutput, reportID, base, buf.count)
+            return IOHIDDeviceSetReport(device, kIOHIDReportTypeOutput, reportID, base, buf.count)
+        }
+        if rc == kIOReturnSuccess {
+            if !loggedOutputReportSuccess {
+                loggedOutputReportSuccess = true
+                let reportHex = String(report[0], radix: 16)
+                Diag.info("Steam Triton output report 0x\(reportHex) (\(report.count)B) succeeded for \(name)",
+                          "Controller")
+            }
+        } else if loggedOutputReportErrors.insert(rc).inserted {
+            let reportHex = String(report[0], radix: 16)
+            let rcHex = String(UInt32(bitPattern: rc), radix: 16)
+            Diag.notice("Steam Triton output report 0x\(reportHex) (\(report.count)B) failed (0x\(rcHex)) for \(name)",
+                        "Controller")
         }
     }
 }

@@ -354,6 +354,20 @@ struct ControllerArrivalTests {
         #expect(dispatches == 0)
     }
 
+    @Test func explicitHIDSlotOverridesStaleGameControllerRegistration() {
+        var hidDispatches = 0
+        var applied: [UInt8] = []
+        ControllerHaptics.processDrain(.init(rumble: [0: (1, 2)], submittedAt: [0: 3], triggers: [:],
+                                             lights: [:], playerLEDs: [:], gameControllerSlots: [0],
+                                             suspended: false, quiesced: false, hidSlots: [0]),
+                                       actions: .init(light: { _, _ in }, playerLEDs: { _, _ in },
+                                                      hidRumble: { _, _ in hidDispatches += 1 },
+                                                      rumble: { slot, _ in applied.append(slot) },
+                                                      triggers: { _, _ in }))
+        #expect(hidDispatches == 1)
+        #expect(applied.isEmpty)
+    }
+
     /// A pad GameController has no haptics for is not offered rumble.
     @Test func rumbleNeedsHaptics() throws {
         let forwarder = InputForwarder(cruiseTuning: .current(), observeGamepads: false)

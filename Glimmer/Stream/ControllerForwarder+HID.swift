@@ -21,8 +21,21 @@ extension InputForwarder {
 
     func attachHID(_ pad: HIDGamepadDevice) {
         guard attachedHIDControllers[pad.id] == nil else { return }
+        if SteamTritonManager.shared.ownsHIDDevice(pad.device) {
+            deferredHIDControllers[pad.id] = pad
+            for (id, attached) in Array(attachedControllers) {
+                if let gc = attached.controller, shouldDeferGameController(gc) {
+                    detach(gamepad: gc)
+                    deferredGameControllers[id] = gc
+                }
+            }
+            return
+        }
+        deferredHIDControllers.removeValue(forKey: pad.id)
         guard let slot = inputCore.reserveControllerSlot() else {
             Diag.notice("HID attach refused: all 16 slots occupied (\(pad.name))", "Controller")
+            // Keep it deferred so the next detach retries instead of losing the pad.
+            deferredHIDControllers[pad.id] = pad
             return
         }
         publishInputSnapshot()
@@ -36,7 +49,7 @@ extension InputForwarder {
         attachedHIDControllers[pad.id] = AttachedHIDController(slot: slot, device: pad, arrival: arrival)
         if isReady { sendArrival(slot: slot, arrival) }
         let token = UUID()
-        inputCore.withLock { inputCore.hidRegistrations[slot] = token }
+        inputCore.registerHID(slot: slot, token: token, disablesMouseMode: false)
         pad.capture.setStreamHandler(indexes: pad.layoutExtras.map(\.index)) { [inputCore] sample, timestamp in
             inputCore.receiveHID(slot: slot, token: token, buttons: Int32(bitPattern: sample.buttons),
                                  analog: sample.gamepadAnalog, capturedAt: timestamp, extras: sample.extras)
@@ -69,13 +82,14 @@ extension InputForwarder {
     }
 
     func detachHID(_ pad: HIDGamepadDevice, sendFinal: Bool = true) {
+        deferredHIDControllers.removeValue(forKey: pad.id)
         guard let attached = attachedHIDControllers.removeValue(forKey: pad.id) else { return }
         streamControls?.controllerRemoved(slot: attached.slot)
         inputCore.withLock {
-            inputCore.hidRegistrations[attached.slot] = nil
             inputCore.removeLayout(slot: attached.slot)
             inputCore.current[attached.slot] = nil
             inputCore.updateChord(slot: attached.slot, held: false, invalidate: true)
+            inputCore.unregisterHID(slot: attached.slot)
         }
         pad.capture.setHandler(nil)
         nintendoControllerTypes[attached.slot] = nil
@@ -86,6 +100,7 @@ extension InputForwarder {
         pad.rumble.close()
         if quitChordDwellSlot == attached.slot { cancelQuitChordDwell(reason: "HID pad detached") }
         if isReady && sendFinal { sendControllerRemoval(slot: attached.slot) }
+        if sendFinal { attachDeferredControllers() }
     }
 
     func releaseHIDControllers() {

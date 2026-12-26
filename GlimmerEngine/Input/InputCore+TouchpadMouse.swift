@@ -28,8 +28,18 @@ package struct ControllerTouchpadMouseState {
                      (1 - min(1, max(-1, position.y))) / 2)
     }
 
+    package static func contact(_ contact: DualTouchpadContact) -> SIMD2<Float>? {
+        guard contact.touching, contact.x.isFinite, contact.y.isFinite else { return nil }
+        return SIMD2(min(1, max(0, contact.x)), min(1, max(0, contact.y)))
+    }
+
     package mutating func update(primary: SIMD2<Float>?, secondary: SIMD2<Float>?, clicked: Bool,
                                  now: TimeInterval) -> Movement {
+        updateContacts(primary: primary, secondary: secondary, clicked: clicked, now: now)
+    }
+
+    package mutating func updateContacts(primary: SIMD2<Float>?, secondary: SIMD2<Float>?, clicked: Bool,
+                                         now: TimeInterval) -> Movement {
         let nextContacts: UInt8 = (primary == nil ? 0 : 1) | (secondary == nil ? 0 : 2)
         if clicked && !clickDown {
             clickedButton = nextContacts == 3 ? StreamProtocol.BUTTON_RIGHT : StreamProtocol.BUTTON_LEFT
@@ -79,6 +89,20 @@ extension InputCore {
                                     secondary: ControllerTouchpadMouseState.contact(secondary),
                                     clicked: clicked, now: now)
         updateControllerTouchpadMouse(slot: slot, state: state)
+        sendTouchpadMouseMovement(movement: movement)
+    }
+
+    package func forwardDualTouchpadMouse(slot: UInt8, left: DualTouchpadContact, right: DualTouchpadContact,
+                                          clicked: Bool, now: TimeInterval) {
+        guard !chordSlots.contains(slot), var state = controllerMouseStates[slot]?.touchpad else { return }
+        let movement = state.updateContacts(primary: ControllerTouchpadMouseState.contact(left),
+                                            secondary: ControllerTouchpadMouseState.contact(right),
+                                            clicked: clicked, now: now)
+        updateControllerTouchpadMouse(slot: slot, state: state)
+        sendTouchpadMouseMovement(movement: movement)
+    }
+
+    private func sendTouchpadMouseMovement(movement: ControllerTouchpadMouseState.Movement) {
         guard flushReleases() else { return }
         if movement.dx != 0 || movement.dy != 0 {
             record("LiSendMouseMoveEvent(touchpad)", backend?.sendMouseMove(dx: movement.dx, dy: movement.dy) ?? -2)

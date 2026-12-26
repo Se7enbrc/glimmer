@@ -143,8 +143,8 @@ final class AudioHALOutput {
               dispose: (AudioUnit) -> OSStatus = AudioComponentInstanceDispose) -> Bool {
         storage.disable()
         if let output { reportTeardownStatus(stopOutput(output)) }
-        // HAL must stop before downstream readers are disposed. A failed dispose keeps its callback storage alive.
-        let order = [output].compactMap({ $0 }) + units.reversed().filter({ $0 != output })
+        // Dispose the reader first. A surviving unit must never pull through an already freed upstream unit.
+        let order = Self.disposalOrder(output: output, units: units)
         for unit in order {
             reportTeardownStatus(uninitialize(unit))
             let status = dispose(unit)
@@ -155,6 +155,10 @@ final class AudioHALOutput {
             if speed == unit { speed = nil }
         }
         return true
+    }
+
+    static func disposalOrder<T: Equatable>(output: T?, units: [T]) -> [T] {
+        [output].compactMap { $0 } + units.reversed().filter { $0 != output }
     }
 
     private func reportTeardownStatus(_ status: OSStatus) {

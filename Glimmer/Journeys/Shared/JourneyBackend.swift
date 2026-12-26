@@ -27,6 +27,7 @@ final class JourneyReceipts: Sendable {
 
 // Receipts are captured after the real input core, at the PC transport boundary. No audio sink is started.
 final class JourneyBackend: StreamingBackend {
+    var supportsControllerModel: Bool { false }
     let receipts: JourneyReceipts
     private let connected: @Sendable () async -> Void
     init(receipts: JourneyReceipts, connected: @escaping @Sendable () async -> Void = {}) {

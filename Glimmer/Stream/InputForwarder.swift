@@ -291,6 +291,8 @@ public final class InputForwarder {
     /// Internal so the ControllerForwarder extension can read/write.
     var attachedHIDControllers: [UInt64: AttachedHIDController] = [:]
     var attachedTritonControllers: [UInt64: AttachedTritonController] = [:]
+    var deferredHIDControllers: [UInt64: HIDGamepadDevice] = [:]
+    var deferredGameControllers: [ObjectIdentifier: GCController] = [:]
     let dualSenseRouting = DualSenseRouting.shared
     var attachedControllers: [ObjectIdentifier: AttachedController] = [:]
 

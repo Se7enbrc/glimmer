@@ -287,7 +287,7 @@ package enum ControlTransport {
 
     package static func acceptsHostCertificate(_ certificate: SecCertificate, pinnedDER: Data?) throws -> Bool {
         _ = try PEM.certificateKey(certificate, context: "PC certificate")
-        return pinnedDER.map { SecCertificateCopyData(certificate) as Data == $0 } ?? true
+        return pinnedDER.map { SecCertificateCopyData(certificate) as Data == $0 } ?? false
     }
 
     /// The client identity from its PEM files, held in memory only.
