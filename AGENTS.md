@@ -117,12 +117,29 @@ Signing material lives outside the repo, in
 copy or change it.
 
 Release candidates require successful hosted Verify and all three CodeQL jobs
-for the exact reviewed commit before any candidate build. Build candidates on
-the dedicated `release-candidate` branch through the Release workflow, then
-install and manually test that published artifact before merging. Promotion
-reuses its exact DMG and ZIP; never rebuild accepted bytes. An enrolled tester
-keeps `GlimmerUpdateChannel=rc` across releases. See docs/RELEASE.md for the
-complete procedure and protected-environment requirements.
+for the exact reviewed commit before any candidate build. Open a same-repository
+pull request targeting `main` (with the `Glimmer/Version.xcconfig` build bump
+and any `CHANGELOG.md` updates) and add the `rc` label, or run `make rc` from
+that pushed PR branch once PR checks are green. Never push a standalone branch
+(such as `rc-main`) and manually `workflow_dispatch` Verify or CodeQL on it: the
+`Release candidate` workflow ignores non-PR runs, and arbitrary branches bypass
+the M4 runner pool.
+
+Native Apple CI jobs run on the `glimmer-native-m4` ARC scale set (`min: 0`,
+`max: 3`). Because it scales to zero when idle, GitHub's `/actions/runners` list
+shows zero registered runners until a job is queued; do not treat an empty
+runner list as an offline pool. Both `scripts/verify-changed.py` and the M4 host
+admission hook only admit `refs/heads/main`, `refs/heads/release-candidate`
+(`workflow_dispatch` by the owner or release bot), and same-repository owner
+pull requests targeting `main`. Anything else falls back to public `macos-26`
+runners.
+
+Build candidates on the dedicated `release-candidate` branch through the Release
+workflow, then install and manually test that published artifact before merging.
+Promotion reuses its exact DMG and ZIP; never rebuild accepted bytes. An
+enrolled tester keeps `GlimmerUpdateChannel=rc` across releases. See
+docs/RELEASE.md for the complete procedure and protected-environment
+requirements.
 
 Hosted releases use the approved copies in Doppler project `glimmer`, config
 `release`, synced to the protected GitHub `release` environment. The workflow
