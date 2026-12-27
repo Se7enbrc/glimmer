@@ -165,6 +165,10 @@ struct TouchLayout: Codable, Equatable {
     /// `anchor` wins, so an overlay keeps its usual corner whenever that corner is clear.
     static func clearArea(in bounds: CGRect, avoiding controls: [CGRect], target: CGSize,
                           anchor: CGPoint? = nil) -> CGRect {
+        guard bounds.width.isFinite, bounds.height.isFinite, bounds.width > 0, bounds.height > 0,
+              target.width.isFinite, target.height.isFinite, target.width > 0, target.height > 0 else {
+            return .zero
+        }
         let obstacles = controls.map { $0.insetBy(dx: -8, dy: -8).intersection(bounds) }.filter { !$0.isNull }
         let edges = Set([bounds.minX, bounds.maxX] + obstacles.flatMap { [$0.minX, $0.maxX] }).sorted()
         var best = CGRect.zero

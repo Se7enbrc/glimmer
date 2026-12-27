@@ -93,12 +93,17 @@ extension InputForwarder {
             attachedControllers[id] != nil
         }
         if hasAttachedGameController {
-            deferredHIDControllers.removeAll()
-        } else {
-            for (id, pad) in Array(deferredHIDControllers) where livePads.contains(id) {
-                deferredHIDControllers.removeValue(forKey: id)
-                attachHID(pad)
+            // A GameController fallback covers only the Triton-owned HID
+            // representation of the same physical pad. Non-Triton HID pads
+            // deferred for a full slot must stay pending and retry below,
+            // not be dropped until a physical replug.
+            deferredHIDControllers = deferredHIDControllers.filter {
+                !SteamTritonManager.shared.ownsHIDDevice($0.value.device)
             }
+        }
+        for (id, pad) in Array(deferredHIDControllers) where livePads.contains(id) {
+            deferredHIDControllers.removeValue(forKey: id)
+            attachHID(pad)
         }
     }
 

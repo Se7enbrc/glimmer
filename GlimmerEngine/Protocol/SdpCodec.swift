@@ -131,11 +131,11 @@ package enum SdpScan {
         // strtoul base 0: 0x → hex, otherwise decimal; parsing stops at the
         // first character that is not a digit of the selected base.
         if trimmed.lowercased().hasPrefix("0x") {
-            let hexDigits = trimmed.dropFirst(2).prefix(while: \.isHexDigit)
+            let hexDigits = trimmed.dropFirst(2).prefix(while: { $0.isASCII && $0.isHexDigit })
             guard !hexDigits.isEmpty else { return nil }
             return UInt32(hexDigits, radix: 16)
         }
-        let digits = trimmed.prefix(while: \.isNumber)
+        let digits = trimmed.prefix(while: { $0.isASCII && $0.isNumber })
         guard !digits.isEmpty else { return nil }
         return UInt32(digits)
     }

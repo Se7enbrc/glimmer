@@ -45,4 +45,11 @@ struct StreamDisplayGeometryTests {
         #expect(StreamDisplayGeometry.relativeMotion(CGPoint(x: 10, y: 10), viewSize: size,
             streamSize: CGSize(width: 1920, height: 1080)) == .zero)
     }
+
+    @Test(arguments: [CGSize.zero, CGSize(width: -1, height: 10), CGSize(width: 10, height: 0),
+                      CGSize(width: CGFloat.infinity, height: 10), CGSize(width: 10, height: CGFloat.nan)])
+    func closestRejectsInvalidSizes(size: CGSize) {
+        #expect(StreamDisplayModes.closest(to: size, maximumFPS: 60) == nil)
+        #expect(StreamDisplayModes.closest(to: CGSize(width: 1920, height: 1080), maximumFPS: 0) == nil)
+    }
 }
