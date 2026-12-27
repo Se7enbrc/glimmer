@@ -110,6 +110,19 @@ struct SdpCodecTests {
         #expect(SdpScan.attributeUInt(sdp, "x-nv-vqos[0].bw.minimumBitrateKbps") == 50000)
     }
 
+    @Test func attributeUIntStopsAtTrailingLettersLikeStrtoul() {
+        let sdp = "a=x-nv-video[0].something:123abc \r\n"
+        #expect(SdpScan.attributeUInt(sdp, "x-nv-video[0].something") == 123)
+        let hexSdp = "a=x-nv-video[0].something:0x1Azz \r\n"
+        #expect(SdpScan.attributeUInt(hexSdp, "x-nv-video[0].something") == 0x1A)
+    }
+
+    @Test func attributeUIntStopsAtNonASCIIDigits() {
+        // Swift isNumber accepts Unicode digits; strtoul does not.
+        let sdp = "a=x-nv-video[0].something:12² \r\n"
+        #expect(SdpScan.attributeUInt(sdp, "x-nv-video[0].something") == 12)
+    }
+
     @Test func scanContains() {
         #expect(SdpScan.contains("foo AV1/90000 bar", "AV1/90000"))
         #expect(!SdpScan.contains("foo bar", "AV1/90000"))

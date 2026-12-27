@@ -27,17 +27,21 @@ extension InputForwarder {
         // If GameController already attached a duplicate Steam Controller slot, retire it first.
         for (id, attached) in Array(attachedControllers) {
             if let gc = attached.controller, shouldDeferGameController(gc) {
-                detach(gamepad: gc)
+                detach(gamepad: gc, restoreDeferred: false)
                 deferredGameControllers[id] = gc
             }
         }
         for (id, attached) in Array(attachedHIDControllers)
         where SteamTritonManager.shared.ownsHIDDevice(attached.device.device) {
-            detachHID(attached.device)
+            detachHID(attached.device, restoreDeferred: false)
             deferredHIDControllers[id] = attached.device
         }
         guard let slot = inputCore.reserveControllerSlot() else {
             Diag.notice("Steam Triton attach refused: all 16 slots occupied (\(device.name))", "Controller")
+            // Duplicates were deferred above; restore them (and any other deferred
+            // pads) instead of losing them when this Triton could not take a slot.
+            // attach/attachHID re-defer if slots are still full or a Triton owns them.
+            attachDeferredControllers()
             return
         }
         ControllerHaptics.shared.registerHID(slot: slot)
@@ -89,12 +93,17 @@ extension InputForwarder {
             attachedControllers[id] != nil
         }
         if hasAttachedGameController {
-            deferredHIDControllers.removeAll()
-        } else {
-            for (id, pad) in Array(deferredHIDControllers) where livePads.contains(id) {
-                deferredHIDControllers.removeValue(forKey: id)
-                attachHID(pad)
+            // A GameController fallback covers only the Triton-owned HID
+            // representation of the same physical pad. Non-Triton HID pads
+            // deferred for a full slot must stay pending and retry below,
+            // not be dropped until a physical replug.
+            deferredHIDControllers = deferredHIDControllers.filter {
+                !SteamTritonManager.shared.ownsHIDDevice($0.value.device)
             }
+        }
+        for (id, pad) in Array(deferredHIDControllers) where livePads.contains(id) {
+            deferredHIDControllers.removeValue(forKey: id)
+            attachHID(pad)
         }
     }
 

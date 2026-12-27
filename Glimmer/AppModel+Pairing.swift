@@ -10,6 +10,7 @@
 import GlimmerEngine
 import Foundation
 import AppKit
+import Network
 import AudioToolbox
 import CoreAudio
 import GameController
@@ -105,7 +106,12 @@ extension AppModel {
     /// port, path or `%zone`. `normalizedPCAddress` cleans a paste into this.
     nonisolated static func isValidPCAddress(_ address: String) -> Bool {
         let pattern = #"^[A-Za-z0-9]([A-Za-z0-9._:-]*[A-Za-z0-9])?$"#
-        return address.count <= 253 && address.range(of: pattern, options: .regularExpression) != nil
+        guard address.count <= 253, !address.contains(".."),
+              address.range(of: pattern, options: .regularExpression) != nil else { return false }
+        // Multiple colons only form a dialable address as IPv6; a hostname
+        // with two port-like segments ("host:47989:123") is not one.
+        if address.filter({ $0 == ":" }).count > 1 { return IPv6Address(address) != nil }
+        return true
     }
 
     /// Cuts a typed or pasted entry down to its address, so Sunshine's own URL

@@ -22,6 +22,8 @@ enum StreamDisplayModes {
     }
 
     static func closest(to size: CGSize, maximumFPS: Int, requiredFPS: Int? = nil) -> StreamFormat? {
+        guard size.width.isFinite, size.height.isFinite, size.width > 0, size.height > 0,
+              maximumFPS > 0 else { return nil }
         let aspect = size.width / size.height
         let eligible = bundled.filter { $0.fps <= maximumFPS && (requiredFPS == nil || $0.fps == requiredFPS) }
         return eligible.min { left, right in

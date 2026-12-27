@@ -179,6 +179,13 @@ struct TelemetryCounterStateTests {
         #expect(counters.p2.firstConnect == nil)
     }
 
+    @Test func reconnectClearsTheReorderDisplacementGauge() {
+        let counters = TelemetryCounters()
+        counters.setReorderDisplacement(.init(maxMs: 40, maxPackets: 9, holdMs: 50))
+        counters.anchorConnectStart(now: 500, reconnecting: true)
+        #expect(counters.reorderDisplacement == nil)
+    }
+
     @Test func audioFirstPacketIsMeasuredFromTheConnectAnchorOnce() throws {
         let counters = TelemetryCounters()
         counters.recordAudioFirstPacket()

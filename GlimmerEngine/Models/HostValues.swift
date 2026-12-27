@@ -280,6 +280,7 @@ package struct HostLiveStatus: Equatable {
     /// A sample of `hostID` young enough to act on; an unknown state never is.
     package static func isFresh(_ live: HostLiveStatus?, for hostID: String, at now: Date = Date()) -> Bool {
         guard let live, live.hostID == hostID, live.state != .unknown else { return false }
-        return now.timeIntervalSince(live.capturedAt) <= stale
+        let age = now.timeIntervalSince(live.capturedAt)
+        return age >= 0 && age <= stale
     }
 }

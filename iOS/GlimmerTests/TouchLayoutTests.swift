@@ -7,6 +7,13 @@ import Testing
 @testable import Glimmer
 
 struct TouchLayoutTests {
+    @Test func clearAreaRejectsInvalidTargetsAndBounds() {
+        let area = CGRect(x: 0, y: 0, width: 800, height: 400)
+        #expect(TouchLayout.clearArea(in: area, avoiding: [], target: .zero) == .zero)
+        #expect(TouchLayout.clearArea(in: area, avoiding: [], target: CGSize(width: -1, height: 10)) == .zero)
+        #expect(TouchLayout.clearArea(in: .zero, avoiding: [], target: CGSize(width: 10, height: 10)) == .zero)
+    }
+
     @Test(arguments: [CGSize(width: 590, height: 330), CGSize(width: 667, height: 354), CGSize(width: 844, height: 369),
                       CGSize(width: 956, height: 419), CGSize(width: 1133, height: 724),
                       CGSize(width: 1376, height: 1011), CGSize(width: 744, height: 500)])

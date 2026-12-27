@@ -234,6 +234,15 @@ final class SteamTritonManager {
 
     /// Proteus/Nereid pucks expose 4 controller HID slots on USB interfaces 2...5 (each with
     /// 64-byte feature reports and >= 46-byte input reports); interface 6 is non-controller.
+    /// Unknown interface number defaults to true: the report-size gate above is
+    /// the primary discriminator, and a missing bInterfaceNumber (rare IORegistry
+    /// lookup miss) must not drop every dongle controller. Only a known
+    /// out-of-range interface is rejected.
+    nonisolated static func isControllerInterfaceNumber(_ iface: Int?) -> Bool {
+        guard let iface else { return true }
+        return (2...5).contains(iface)
+    }
+
     private static func isDongleControllerInterface(_ device: IOHIDDevice) -> Bool {
         let maxFeature = (IOHIDDeviceGetProperty(device, kIOHIDMaxFeatureReportSizeKey as CFString)
             as? NSNumber)?.intValue ?? 0
@@ -241,10 +250,7 @@ final class SteamTritonManager {
             as? NSNumber)?.intValue ?? 0
         guard maxFeature >= SteamTritonProtocol.featureReportLength,
               maxInput >= SteamTritonProtocol.stateReportMinLength else { return false }
-        if let iface = usbInterfaceNumber(of: device) {
-            return (2...5).contains(iface)
-        }
-        return true
+        return isControllerInterfaceNumber(usbInterfaceNumber(of: device))
     }
 
     private static func usbInterfaceNumber(of device: IOHIDDevice) -> Int? {

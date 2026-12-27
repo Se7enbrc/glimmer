@@ -128,18 +128,16 @@ package enum SdpScan {
         // Collect leading numeric chars (strtoul auto-base: handle 0x too).
         let rest = sdp[colon.upperBound...]
         let trimmed = rest.drop(while: { $0 == " " })
-        // strtoul base 0: 0x → hex.
-        var str = String(trimmed)
-        // Cut at first non-token char.
-        if let stop = str.firstIndex(where: { !($0.isHexDigit || $0 == "x" || $0 == "X") }) {
-            str = String(str[str.startIndex..<stop])
+        // strtoul base 0: 0x → hex, otherwise decimal; parsing stops at the
+        // first character that is not a digit of the selected base.
+        if trimmed.lowercased().hasPrefix("0x") {
+            let hexDigits = trimmed.dropFirst(2).prefix(while: { $0.isASCII && $0.isHexDigit })
+            guard !hexDigits.isEmpty else { return nil }
+            return UInt32(hexDigits, radix: 16)
         }
-        if str.lowercased().hasPrefix("0x") {
-            return UInt32(str.dropFirst(2), radix: 16)
-        }
-        // Plain decimal (the common case).
-        if let dec = UInt32(str) { return dec }
-        return UInt32(str, radix: 16)
+        let digits = trimmed.prefix(while: { $0.isASCII && $0.isNumber })
+        guard !digits.isEmpty else { return nil }
+        return UInt32(digits)
     }
 
     package static func contains(_ sdp: String, _ needle: String) -> Bool {

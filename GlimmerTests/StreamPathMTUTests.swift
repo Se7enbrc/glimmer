@@ -355,6 +355,14 @@ struct StreamPathMTUTests {
         #expect(RttStats(samples: []) == nil)
     }
 
+    @Test func nonFiniteAndNegativeSamplesAreDropped() throws {
+        let stats = try #require(RttStats(samples: [.nan, .infinity, -.infinity, -5, 10, 20]))
+        #expect(stats.count == 2)
+        #expect(stats.minMs == 10)
+        #expect(stats.p95Ms == 20)
+        #expect(RttStats(samples: [.nan, -1]) == nil)
+    }
+
     /// The live path measured 33-43ms across samples; whatever the draw, it must
     /// land in one band and produce a stable answer.
     @Test func measuredTunnelSpreadLandsInOneBand() {

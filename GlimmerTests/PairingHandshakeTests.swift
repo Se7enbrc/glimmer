@@ -166,7 +166,8 @@ struct PairingHandshakeTests {
         #expect(AppModel.isValidPCAddress(address))
     }
 
-    @Test(arguments: ["", "-tower", "tower.", "fe80::1%en0", "tower:47989/pin", "two words", String(repeating: "a", count: 254)])
+    @Test(arguments: ["", "-tower", "tower.", "fe80::1%en0", "tower:47989/pin", "two words", String(repeating: "a", count: 254),
+                      "a..b", "tower:47989:123", "2001:db8:::5"])
     func undialableAddressesAreRefused(address: String) {
         #expect(!AppModel.isValidPCAddress(address))
     }

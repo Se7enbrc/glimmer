@@ -100,10 +100,16 @@ extension RtspClient {
     /// strtoul(x, NULL, 0): auto base (0x → hex, else decimal).
     func parseUInt32Auto(_ value: String) -> UInt32 {
         let trimmed = value.trimmingCharacters(in: .whitespaces)
+        // Parse only the leading digits of the selected base, like strtoul:
+        // trailing non-digits end the number instead of invalidating it.
         if trimmed.lowercased().hasPrefix("0x") {
-            return UInt32(trimmed.dropFirst(2), radix: 16) ?? 0
+            let digits = trimmed.dropFirst(2).prefix(while: { $0.isASCII && $0.isHexDigit })
+            guard !digits.isEmpty else { return 0 }
+            return UInt32(digits, radix: 16) ?? 0
         }
-        return UInt32(trimmed) ?? 0
+        let digits = trimmed.prefix(while: { $0.isASCII && $0.isNumber })
+        guard !digits.isEmpty else { return 0 }
+        return UInt32(digits) ?? 0
     }
 
     // MARK: - SDP negotiation (faithful to the C substring sniffing)

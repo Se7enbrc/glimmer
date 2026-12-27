@@ -15,9 +15,22 @@ extension NativeBackend {
 
     /// RtspPortNumber = last ':' integer of rtspSessionUrl, else 48010.
     static func rtspPort(from rtspSessionUrl: String) -> UInt16 {
-        guard let colon = rtspSessionUrl.lastIndex(of: ":") else { return 48010 }
-        let after = rtspSessionUrl[rtspSessionUrl.index(after: colon)...]
-        let digits = after.prefix(while: { $0.isNumber })
+        guard let schemeRange = rtspSessionUrl.range(of: "://") else { return 48010 }
+        var authority = String(rtspSessionUrl[schemeRange.upperBound...])
+        if let slash = authority.firstIndex(of: "/") {
+            authority = String(authority[authority.startIndex..<slash])
+        }
+        let digits: Substring
+        if authority.hasPrefix("[") {
+            guard let close = authority.firstIndex(of: "]") else { return 48010 }
+            let after = authority.index(after: close)
+            guard after < authority.endIndex, authority[after] == ":" else { return 48010 }
+            digits = authority[authority.index(after: after)...]
+        } else {
+            guard let colon = authority.lastIndex(of: ":") else { return 48010 }
+            digits = authority[authority.index(after: colon)...]
+        }
+        guard digits.allSatisfy(\.isNumber) else { return 48010 }
         if let port = Int(digits), port > 0, port <= 65535 { return UInt16(port) }
         return 48010
     }

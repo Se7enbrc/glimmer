@@ -73,6 +73,8 @@ struct BackendGlueTests {
         #expect(NativeBackend.rtspPort(from: "rtsp://192.0.2.1") == 48010)
         #expect(NativeBackend.rtspPort(from: "rtsp://192.0.2.1:70000") == 48010)
         #expect(NativeBackend.rtspPort(from: "rtsp://192.0.2.1:0") == 48010)
+        #expect(NativeBackend.rtspPort(from: "rtsp://[fe80::1]") == 48010)
+        #expect(NativeBackend.rtspPort(from: "rtsp://[2001:db8::1]/stream") == 48010)
     }
 
     @Test func hostPortionStripsSchemePortAndPath() {
