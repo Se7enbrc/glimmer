@@ -28,6 +28,13 @@ struct SteamTritonTests {
         #expect(!SteamTritonManager.namesMatch(nil, "Steam Controller Puck"))
     }
 
+    @Test("Dongle interface filter accepts unknown numbers, rejects known non-controller ones")
+    func dongleInterfaceNumberFilter() {
+        #expect(SteamTritonManager.isControllerInterfaceNumber(nil))
+        for iface in 2...5 { #expect(SteamTritonManager.isControllerInterfaceNumber(iface)) }
+        for iface in [0, 1, 6, 7] { #expect(!SteamTritonManager.isControllerInterfaceNumber(iface)) }
+    }
+
     @Test("Recognizes all 2026 Steam Controller VID/PID variants and dongle PIDs")
     func vidPidMatching() {
         for pid in [0x1302, 0x1303, 0x1304, 0x1305] {

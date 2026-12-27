@@ -104,6 +104,9 @@ struct RtspHandshakeParsingTests {
         #expect(rtsp.parseUInt32Auto("0xZZ") == 0)
         #expect(rtsp.parseUInt32Auto("abc") == 0)
         #expect(rtsp.parseUInt32Auto("4294967296") == 0)
+        #expect(rtsp.parseUInt32Auto("123abc") == 123)
+        #expect(rtsp.parseUInt32Auto("0x1Azz") == 0x1A)
+        #expect(rtsp.parseUInt32Auto("0x") == 0)
     }
 
     @Test func aNonOKStepThrowsWithItsStatus() throws {

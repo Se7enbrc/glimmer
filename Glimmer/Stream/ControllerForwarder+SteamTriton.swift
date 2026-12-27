@@ -27,17 +27,21 @@ extension InputForwarder {
         // If GameController already attached a duplicate Steam Controller slot, retire it first.
         for (id, attached) in Array(attachedControllers) {
             if let gc = attached.controller, shouldDeferGameController(gc) {
-                detach(gamepad: gc)
+                detach(gamepad: gc, restoreDeferred: false)
                 deferredGameControllers[id] = gc
             }
         }
         for (id, attached) in Array(attachedHIDControllers)
         where SteamTritonManager.shared.ownsHIDDevice(attached.device.device) {
-            detachHID(attached.device)
+            detachHID(attached.device, restoreDeferred: false)
             deferredHIDControllers[id] = attached.device
         }
         guard let slot = inputCore.reserveControllerSlot() else {
             Diag.notice("Steam Triton attach refused: all 16 slots occupied (\(device.name))", "Controller")
+            // Duplicates were deferred above; restore them (and any other deferred
+            // pads) instead of losing them when this Triton could not take a slot.
+            // attach/attachHID re-defer if slots are still full or a Triton owns them.
+            attachDeferredControllers()
             return
         }
         ControllerHaptics.shared.registerHID(slot: slot)

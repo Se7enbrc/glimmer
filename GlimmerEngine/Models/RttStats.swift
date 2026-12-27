@@ -12,8 +12,9 @@ package struct RttStats: Sendable, Equatable {
 
     /// Nil for an empty sample set - absent knowledge stays absent.
     package init?(samples: [Double]) {
-        guard !samples.isEmpty else { return nil }
-        let sorted = samples.sorted()
+        let valid = samples.filter { $0.isFinite && $0 >= 0 }
+        guard !valid.isEmpty else { return nil }
+        let sorted = valid.sorted()
         func percentile(_ quantile: Double) -> Double {
             let idx = Int((Double(sorted.count - 1) * quantile).rounded())
             return sorted[max(0, min(sorted.count - 1, idx))]

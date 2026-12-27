@@ -120,6 +120,14 @@ struct GlimmerIntentsTests {
         #expect(!HostLiveStatus.isFresh(sample(.unknown, age: 5, before: now), for: "pc-1", at: now))
     }
 
+    @Test func futureDatedSampleIsNotFresh() {
+        let now = Date()
+        // capturedAt after `now` (clock skew / corrupted stamp): negative age
+        // must not pass as young, or the sample stays "fresh" until the wall
+        // clock catches up.
+        #expect(!HostLiveStatus.isFresh(sample(age: -3600, before: now), for: "pc-1", at: now))
+    }
+
     @Test func wakePCSaysWhyAWakeFailed() {
         #expect(PCIntentError(.answered, pc: "Den") == nil)
         #expect(PCIntentError(.noMac, pc: "Den") == .noAddress("Den"))

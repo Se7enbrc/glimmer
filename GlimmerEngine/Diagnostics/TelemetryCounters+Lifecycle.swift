@@ -158,6 +158,7 @@ extension TelemetryCounters {
         setRttMs(0)
         os_unfair_lock_lock(gapLock); packetGapValue = nil; os_unfair_lock_unlock(gapLock)
         os_unfair_lock_lock(fecHealthLock); fecHealthValue = nil; os_unfair_lock_unlock(fecHealthLock)
+        os_unfair_lock_lock(reorderDispLock); reorderDispValue = nil; os_unfair_lock_unlock(reorderDispLock)
         // The TTF record resets; its last-stream-end stamp survives (host_idle_s).
         audioTtf.resetForNewSession()
         os_unfair_lock_lock(audioFirstPacketLock)

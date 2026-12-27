@@ -25,7 +25,11 @@ extension InputForwarder {
             deferredHIDControllers[pad.id] = pad
             for (id, attached) in Array(attachedControllers) {
                 if let gc = attached.controller, shouldDeferGameController(gc) {
-                    detach(gamepad: gc)
+                    // Do not restore deferred pads mid-sweep: the duplicate is
+                    // re-deferred below, and restoring now would re-attach
+                    // deferred pads before this Triton-owned pad's takeover
+                    // has settled (same shape as the chunk 1 Triton fix).
+                    detach(gamepad: gc, restoreDeferred: false)
                     deferredGameControllers[id] = gc
                 }
             }
@@ -81,7 +85,7 @@ extension InputForwarder {
         if result == .chord { armQuitChordDwell(slot: slot, readState: readState) }
     }
 
-    func detachHID(_ pad: HIDGamepadDevice, sendFinal: Bool = true) {
+    func detachHID(_ pad: HIDGamepadDevice, sendFinal: Bool = true, restoreDeferred: Bool = true) {
         deferredHIDControllers.removeValue(forKey: pad.id)
         guard let attached = attachedHIDControllers.removeValue(forKey: pad.id) else { return }
         streamControls?.controllerRemoved(slot: attached.slot)
@@ -100,11 +104,13 @@ extension InputForwarder {
         pad.rumble.close()
         if quitChordDwellSlot == attached.slot { cancelQuitChordDwell(reason: "HID pad detached") }
         if isReady && sendFinal { sendControllerRemoval(slot: attached.slot) }
-        if sendFinal { attachDeferredControllers() }
+        if restoreDeferred { attachDeferredControllers() }
     }
 
     func releaseHIDControllers() {
-        for state in Array(attachedHIDControllers.values) { detachHID(state.device, sendFinal: false) }
+        for state in Array(attachedHIDControllers.values) {
+            detachHID(state.device, sendFinal: false, restoreDeferred: false)
+        }
         let manager = HIDGamepadManager.shared
         manager.onAttach = nil
         manager.onDetach = nil

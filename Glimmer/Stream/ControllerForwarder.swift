@@ -288,7 +288,7 @@ extension InputForwarder {
         installInputHandlers(for: state)
     }
 
-    func detach(gamepad: GCController) {
+    func detach(gamepad: GCController, restoreDeferred: Bool = true) {
         deferredGameControllers.removeValue(forKey: ObjectIdentifier(gamepad))
         controllerLayouts?.release(gamepad)
         guard let state = attachedControllers.removeValue(forKey: ObjectIdentifier(gamepad)) else { return }
@@ -334,7 +334,7 @@ extension InputForwarder {
             + "rumble_events_total=\(counters.rumbleEventTotal.value)", "Controller")
 
         if isReady { sendControllerRemoval(slot: state.slot) }
-        attachDeferredControllers()
+        if restoreDeferred { attachDeferredControllers() }
     }
 
     /// Session-teardown twin of `detach(gamepad:)`, called from
