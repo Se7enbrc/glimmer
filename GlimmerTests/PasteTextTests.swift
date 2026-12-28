@@ -68,10 +68,13 @@ struct PasteTextProviderTests {
         }
         // Old default now forwards as a physical key.
         view.keyDown(with: try key(9, mods: [.control]))
-        let forwarded = backend.keyboard.count
-        #expect(forwarded > 0)
+        let wireV = VKScanCode(vk: 0x56).wireCode
+        let down = Int8(StreamProtocol.KEY_ACTION_DOWN)
+        let vDowns = backend.keyboard.filter { $0.keyCode == wireV && $0.action == down }.count
+        #expect(vDowns == 1)
         // Remapped chord is consumed for paste, not forwarded.
         view.keyDown(with: try key(9, mods: [.control, .option], chars: "v"))
-        #expect(backend.keyboard.count == forwarded)
+        // Paste may release the held V, but must not press it again.
+        #expect(backend.keyboard.filter { $0.keyCode == wireV && $0.action == down }.count == 1)
     }
 }
