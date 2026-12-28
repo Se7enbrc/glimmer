@@ -28,7 +28,8 @@ struct ControllerLayoutBeforePane: View {
         let taken: [(name: String, chord: HotkeyChord)] = [
             (stop, model.quitHotkey), (stats, model.statsHotkey),
             (pointer, model.releasePointerHotkey), (mini, model.miniPlayerHotkey),
-            ("Bookmark a Rough Moment", .defaultBookmark), (paste, PasteText.chord)
+            (paste, model.pasteTextHotkey),
+            ("Bookmark a Rough Moment", .defaultBookmark)
         ]
         Form {
             Section("In-stream shortcuts") {
@@ -42,17 +43,10 @@ struct ControllerLayoutBeforePane: View {
                 HotkeyRow(label: mini,
                           detail: "Shrinks the stream to a small window over your other apps, and brings it back.",
                           hotkey: $model.miniPlayerHotkey, taken: taken)
-                HStack(alignment: .firstTextBaseline) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(paste)
-                        Text("Types this Mac's clipboard into the PC as text. ⌘V does the same while ⌘ stays "
-                            + "with this Mac.")
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    StaticChordBadge(chord: PasteText.chord)
-                }
+                HotkeyRow(label: paste,
+                          detail: "Types this Mac's clipboard into the PC as text. ⌘V does the same while ⌘ stays "
+                            + "with this Mac.",
+                          hotkey: $model.pasteTextHotkey, taken: taken)
             }
 
             Section("Stop streaming with a controller") {

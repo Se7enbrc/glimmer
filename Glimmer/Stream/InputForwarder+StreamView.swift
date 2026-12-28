@@ -89,7 +89,7 @@ extension InputForwarder: StreamInputViewDelegate {
             return
         }
         // Paste types the Mac clipboard into the PC independently of keyboard layout.
-        if !event.isARepeat, PasteText.chord.matches(event: event, modifiers: mods) {
+        if !event.isARepeat, pasteTextHotkeyProvider().matches(event: event, modifiers: mods) {
             pasteClipboardAsText()
             return
         }

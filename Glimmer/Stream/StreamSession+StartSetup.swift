@@ -49,6 +49,7 @@ extension StreamSession {
         let releasePointerHotkeyProvider: @MainActor () -> HotkeyChord
         var releaseInputHotkeyProvider: @MainActor () -> HotkeyChord = { .defaultReleaseInput }
         let miniPlayerHotkeyProvider: @MainActor () -> HotkeyChord
+        var pasteTextHotkeyProvider: @MainActor () -> HotkeyChord = { .defaultPasteText }
         let controllerQuitChordProvider: @MainActor () -> ControllerQuitChord
         let customControllerChordProvider: @MainActor () -> Set<ControllerButton>
         let onBackgroundedChanged: (@MainActor (Bool) -> Void)?
@@ -128,7 +129,7 @@ extension StreamSession {
         inp.bookmarkHotkeyProvider = options.bookmarkHotkeyProvider
         inp.releasePointerHotkeyProvider = options.releasePointerHotkeyProvider
         inp.releaseInputHotkeyProvider = options.releaseInputHotkeyProvider
-        inp.miniPlayerHotkeyProvider = options.miniPlayerHotkeyProvider
+        inp.miniPlayerHotkeyProvider = options.miniPlayerHotkeyProvider; inp.pasteTextHotkeyProvider = options.pasteTextHotkeyProvider
         inp.controllerQuitChordProvider = options.controllerQuitChordProvider
         inp.customControllerChordProvider = options.customControllerChordProvider
         inp.onCancelConnect = options.onCancelConnect

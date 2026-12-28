@@ -123,6 +123,9 @@ public struct HotkeyChord: Codable, Equatable, Sendable {
     /// ⌃M toggles the mini player and the full presentation.
     public static let defaultMiniPlayer = HotkeyChord(ctrl: true, alt: false, shift: false, cmd: false, keyChar: "m")
 
+    /// ⌃V types the Mac clipboard into the PC as text, when ⌘V stays with this Mac.
+    public static let defaultPasteText = HotkeyChord(ctrl: true, alt: false, shift: false, cmd: false, keyChar: "v")
+
     public var displayString: String {
         var parts: [String] = []
         if ctrl { parts.append("⌃") }

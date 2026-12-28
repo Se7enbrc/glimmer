@@ -28,6 +28,7 @@ extension AppModel {
         releasePointerHotkey = fresh.releasePointerHotkey
         releaseInputHotkey = fresh.releaseInputHotkey
         miniPlayerHotkey = fresh.miniPlayerHotkey
+        pasteTextHotkey = fresh.pasteTextHotkey
         showStreamStats = fresh.showStreamStats
         streamStatsCorner = fresh.streamStatsCorner
         statsOverlayPreset = fresh.statsOverlayPreset

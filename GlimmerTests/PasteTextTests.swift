@@ -9,6 +9,7 @@
 //
 
 import GlimmerEngine
+import AppKit
 import Testing
 @testable import Glimmer
 
@@ -32,10 +33,45 @@ struct PasteTextTests {
     }
 
     @Test func chordIsTwoKeysAndCollidesWithNoDefault() {
-        let chord = PasteText.chord
+        let chord = HotkeyChord.defaultPasteText
         #expect(chord.ctrl && !chord.alt && !chord.shift && !chord.cmd)
         #expect(chord.keyChar == "v")
         let defaults: [HotkeyChord] = [.defaultQuit, .defaultStats, .defaultBookmark, .defaultReleasePointer, .defaultMiniPlayer]
         #expect(!defaults.contains(chord))
+        #expect(PasteText.chord == chord)
+    }
+}
+
+@MainActor
+struct PasteTextProviderTests {
+    private func key(_ keyCode: Int, mods: NSEvent.ModifierFlags, chars: String = "v") throws -> NSEvent {
+        try #require(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: mods, timestamp: 1,
+            windowNumber: 0, context: nil, characters: chars, charactersIgnoringModifiers: chars,
+            isARepeat: false, keyCode: UInt16(keyCode)))
+    }
+
+    @Test func providerDefaultsToControlV() {
+        #expect(InputForwarder().pasteTextHotkeyProvider() == .defaultPasteText)
+    }
+
+    @Test func keyDownMatchesTheProviderChordNotTheDefault() throws {
+        let forwarder = InputForwarder()
+        let backend = InputRecordingBackend()
+        forwarder.setBackend(backend)
+        forwarder.isReady = true
+        forwarder.modifiersNeedResync = false
+        let view = StreamInputView()
+        view.delegate = forwarder
+        forwarder.pasteTextHotkeyProvider = {
+            HotkeyChord(ctrl: true, alt: true, shift: false, cmd: false, keyChar: "v")
+        }
+        // Old default now forwards as a physical key.
+        view.keyDown(with: try key(9, mods: [.control]))
+        let forwarded = backend.keyboard.count
+        #expect(forwarded > 0)
+        // Remapped chord is consumed for paste, not forwarded.
+        view.keyDown(with: try key(9, mods: [.control, .option], chars: "v"))
+        #expect(backend.keyboard.count == forwarded)
     }
 }

@@ -16,6 +16,7 @@ extension StreamSession {
         releasePointerHotkeyProvider: @escaping @MainActor () -> HotkeyChord = { .defaultReleasePointer },
         releaseInputHotkeyProvider: @escaping @MainActor () -> HotkeyChord = { .defaultReleaseInput },
         miniPlayerHotkeyProvider: @escaping @MainActor () -> HotkeyChord = { .defaultMiniPlayer },
+        pasteTextHotkeyProvider: @escaping @MainActor () -> HotkeyChord = { .defaultPasteText },
         initialStatsOverlay: Bool = false,
         initialStatsCorner: StatsOverlayCorner = .topLeft,
         // Provider closure rather than a captured Set so toggling rows in
@@ -39,6 +40,7 @@ extension StreamSession {
             quitHotkeyProvider: quitHotkeyProvider, statsHotkeyProvider: statsHotkeyProvider,
             bookmarkHotkeyProvider: bookmarkHotkeyProvider, releasePointerHotkeyProvider: releasePointerHotkeyProvider,
             releaseInputHotkeyProvider: releaseInputHotkeyProvider, miniPlayerHotkeyProvider: miniPlayerHotkeyProvider,
+            pasteTextHotkeyProvider: pasteTextHotkeyProvider,
             controllerQuitChordProvider: controllerQuitChordProvider,
             customControllerChordProvider: customControllerChordProvider, onBackgroundedChanged: onBackgroundedChanged,
             onMiniPlayerChanged: onMiniPlayerChanged, onCancelConnect: onCancelConnect)

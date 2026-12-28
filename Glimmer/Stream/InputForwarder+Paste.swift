@@ -9,7 +9,7 @@ import AppKit
 /// The text rules, pure so they are testable without a pasteboard or a stream.
 enum PasteText {
     /// Two keys like every other in-stream chord, for when ⌘V goes to the game.
-    static let chord = HotkeyChord(ctrl: true, alt: false, shift: false, cmd: false, keyChar: "v")
+    static let chord = HotkeyChord.defaultPasteText
 
     static let maxBytes = InputText.maxBytes
     static func prepared(_ text: String) -> String { InputText.prepared(text) }
