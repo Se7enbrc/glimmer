@@ -14,7 +14,7 @@ struct ShortcutRecordingTests {
     private let taken: [(name: String, chord: HotkeyChord)] = [
         ("Stop Streaming", .defaultQuit),
         ("Bookmark a Rough Moment", .defaultBookmark),
-        ("Paste as Text", PasteText.chord)
+        ("Paste as Text", .defaultPasteText)
     ]
 
     /// A main menu shaped like the app's: key equivalents in submenus, an
@@ -69,7 +69,7 @@ struct ShortcutRecordingTests {
     @Test func aCopyNamesTheShortcutThatOwnsIt() {
         #expect(problem(.defaultQuit) == "Already used for Stop Streaming.")
         #expect(problem(chord(ctrl: true, "B")) == "Already used for Bookmark a Rough Moment.")
-        #expect(problem(PasteText.chord) == "Already used for Paste as Text.")
+        #expect(problem(.defaultPasteText) == "Already used for Paste as Text.")
     }
 
     @Test func aFreeChordIsAccepted() {

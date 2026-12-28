@@ -176,9 +176,8 @@ extension AppModel {
                         self?.releasePointerHotkey ?? .defaultReleasePointer
                     },
                     releaseInputHotkeyProvider: { [weak self] in self?.releaseInputHotkey ?? .defaultReleaseInput },
-                    miniPlayerHotkeyProvider: { [weak self] in
-                        self?.miniPlayerHotkey ?? .defaultMiniPlayer
-                    },
+                    miniPlayerHotkeyProvider: { [weak self] in self?.miniPlayerHotkey ?? .defaultMiniPlayer },
+                    pasteTextHotkeyProvider: { [weak self] in self?.pasteTextHotkey ?? .defaultPasteText },
                     initialStatsOverlay: initialStatsOverlay,
                     initialStatsCorner: streamStatsCorner,
                     // Provider closure so a Settings preset/checkbox

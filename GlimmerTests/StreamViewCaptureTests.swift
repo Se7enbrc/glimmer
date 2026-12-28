@@ -78,7 +78,8 @@ struct StreamViewCaptureTests {
             initialStatsOverlay: false, initialStatsCorner: .topLeft,
             quitHotkeyProvider: { .defaultQuit }, statsHotkeyProvider: { .defaultStats },
             bookmarkHotkeyProvider: { .defaultQuit }, releasePointerHotkeyProvider: { .defaultQuit },
-            miniPlayerHotkeyProvider: { .defaultQuit }, controllerQuitChordProvider: { .none },
+            miniPlayerHotkeyProvider: { .defaultQuit }, pasteTextHotkeyProvider: { .defaultPasteText },
+            controllerQuitChordProvider: { .none },
             customControllerChordProvider: { [] }, onBackgroundedChanged: nil, onMiniPlayerChanged: nil,
             onCancelConnect: nil))
         defer { setup.1.detach(); setup.2.teardown(); setup.0.close() }
