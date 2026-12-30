@@ -98,7 +98,7 @@ extension VideoDecoder {
         if (streamVideoFormat & StreamProtocol.VIDEO_FORMAT_MASK_AV1) != 0 {
             return kCVPixelFormatComponentRange_FullRange as String
         }
-        pixelFormatRanges.withLock { ranges in
+        return pixelFormatRanges.withLock { ranges in
             if let cached = ranges[pixelFormat] { return cached }
             let description = CVPixelFormatDescriptionCreateWithPixelFormatType(nil, pixelFormat) as? [String: Any]
             let range = description?[kCVPixelFormatComponentRange as String] as? String
