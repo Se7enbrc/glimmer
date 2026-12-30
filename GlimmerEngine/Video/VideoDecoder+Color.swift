@@ -91,7 +91,13 @@ extension VideoDecoder {
     }
 
     // VT can convert full-range input to video-range output. The output format owns its range.
+    // AV1 is the exception: AMF emits full-range samples but marks the sequence
+    // header as limited, so a 420v output must be tagged full range or the
+    // display layer expands the samples a second time.
     nonisolated func outputColorRange(for pixelFormat: OSType) -> String {
+        if (streamVideoFormat & StreamProtocol.VIDEO_FORMAT_MASK_AV1) != 0 {
+            return kCVPixelFormatComponentRange_FullRange as String
+        }
         pixelFormatRanges.withLock { ranges in
             if let cached = ranges[pixelFormat] { return cached }
             let description = CVPixelFormatDescriptionCreateWithPixelFormatType(nil, pixelFormat) as? [String: Any]
