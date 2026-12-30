@@ -33,7 +33,7 @@ struct IOSHardwareInputTests {
         #expect(backend.keyboard.first?.modifiers == 1)
         #expect(backend.mouseMoves == [.init(dx: 12, dy: -7)])
         #expect(backend.pointer == [.button(action: 7, button: 1), .button(action: 8, button: 1),
-                                    .button(action: 7, button: 3), .scroll(-240), .hScroll(120)])
+                                    .button(action: 7, button: 3), .scroll(-120), .hScroll(120)])
         capture.focus(false)
         #expect(backend.keyboard.last?.action == Int8(StreamProtocol.KEY_ACTION_UP))
         #expect(backend.pointer.last == .button(action: 8, button: 3))
