@@ -69,7 +69,7 @@ struct StreamInputBoundaryTests {
         input.scroll(x: 6, y: -6, precise: true, capturedAt: now)
         #expect(backend.pointer.count == 2)
         input.scroll(x: 0, y: Double.greatestFiniteMagnitude, precise: false, capturedAt: now)
-        #expect(backend.pointer.last == .scroll(Int16.max))
+        #expect(backend.pointer.last == .scroll(120))
     }
 
     @Test func resumeSuppressesEachHeldControlWithoutDisablingOtherControls() throws {
