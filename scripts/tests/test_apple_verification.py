@@ -54,11 +54,11 @@ class AppleVerificationTests(FixtureTestCase):
                 self.assertEqual(CHANGED.plan("pull_request", None, "1/merge"), CHANGED.FULL | {"portable"})
 
     def test_main_and_direct_candidate_dispatch_run_every_job(self):
-        # Only a full release (release-candidate) runs the full Verify
-        # matrix; main pushes are light (native + portable).
+        # Verify workflow is light on main and release-candidate; the
+        # full battery lives in the actual release (release.yml).
         self.assertEqual(CHANGED.plan("push", None, "main"), {"native", "portable"})
         self.assertEqual(CHANGED.plan("workflow_dispatch", None, "release-candidate"),
-                         CHANGED.FULL | {"portable", "desktop"})
+                         {"native", "portable"})
         self.assertFalse(CHANGED.plan("push", None, "feature") & {"desktop"})
 
     def test_native_routing_preserves_desktop_coverage_and_scopes_runner_proof(self):

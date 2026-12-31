@@ -121,14 +121,11 @@ def plan(event, base, ref):
         ios_project = (ROOT / "iOS/Glimmer.xcodeproj/project.pbxproj").read_text() if apple else ""
         mac_project = (ROOT / "Glimmer.xcodeproj/project.pbxproj").read_text()
         tasks = pr_tasks(paths, base, ios_project, mac_project)
-    elif ref == "release-candidate":
-        # Only a full release gets the full Verify matrix. PRs are
-        # selective, and main pushes only build-check the native tree;
-        # the candidate branch re-runs everything for the exact sha.
-        tasks = FULL.copy()
-        tasks.update(("desktop",))
     else:
-        # main (and any other push) is light: native build + portable.
+        # Light everywhere in the Verify workflow: PRs are selective,
+        # and main / release-candidate pushes only build-check the
+        # native tree. The full battery lives in the actual release
+        # (release.yml candidate / promote), not in every RC cut.
         tasks = {"native"}
     if not apple:
         tasks.difference_update(("ios", "device", "package"))
