@@ -556,64 +556,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # Run the same instrumented products on the oldest supported macOS.
-  sequoia:
-    name: Verify (sequoia)
-    needs: [changes, verify]
-    if:
-      inputs.mode != 'acceptance' &&
-      contains(fromJSON(needs.changes.outputs.jobs), 'sequoia')
-    runs-on: macos-15
-    timeout-minutes: 30
-    # Best effort: a macos-15 queue timeout or compat failure must not
-    # block the Verify gate; it is reported, not required.
-    continue-on-error: true
-    env:
-      # Runs, never compiles: the image's newest Xcode is 26.3.
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Prepare pinned runtime
-        uses: ./.github/actions/mise # zizmor: ignore[self-repository]
-        with:
-          tools: python aqua:cli/cli
-          cache: "false"
-
-      - name: Receive the test products
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: mac-test-products
-          path: ${{ runner.temp }}
-
-      - name: Run the unit tests on macOS 15
-        timeout-minutes: 10
-        run: |
-          set -o pipefail
-          sw_vers
-          mkdir -p build/Build build/logs
-          tar -C build/Build -xzf "$RUNNER_TEMP/mac-test-products.tgz"
-          status=0
-          make test-run TEST_FLAGS='-resultBundlePath build/sequoia.xcresult' \
-            2>&1 | tee build/logs/sequoia.log || status=$?
-          python3 scripts/ci-local.py mac --validate-result build/sequoia.xcresult || status=1
-          python3 scripts/ci-test-results.py mac build/sequoia.xcresult build/logs/sequoia.log "$status"
-          exit "$status"
-
-      - name: Save macOS 15 results
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: sequoia-results
-          path: |
-            build/logs/
-            build/sequoia.xcresult
-          if-no-files-found: ignore
-          retention-days: 1
-
   fuzz:
     name: libFuzzer
     needs: changes

@@ -19,7 +19,7 @@ class AppleVerificationTests(FixtureTestCase):
         # Prettier wraps long needs lists, so the flow sequence may span lines.
         needs = re.search(r"    needs:\s+\[(.*?)\]", gate, re.DOTALL)[1]
         jobs = {job.strip() for job in needs.split(",") if job.strip()}
-        self.assertEqual(jobs, {"changes", *CHANGED.JOB_TASKS} - {"sequoia"})
+        self.assertEqual(jobs, {"changes", *CHANGED.JOB_TASKS})
         self.assertIn("NEEDS: ${{ toJSON(needs) }}", gate)
         for plan in (["checks"], ["checks", "verify", "ios-core"], sorted(CHANGED.JOB_TASKS)):
             needs = {job: {"result": "success" if job in ["changes", *plan] else "skipped"} for job in jobs}
@@ -55,8 +55,8 @@ class AppleVerificationTests(FixtureTestCase):
 
     def test_main_and_direct_candidate_dispatch_run_every_job(self):
         for event, ref in (("push", "main"), ("workflow_dispatch", "release-candidate")):
-            self.assertEqual(CHANGED.plan(event, None, ref), CHANGED.FULL | {"portable", "desktop", "compat"})
-        self.assertFalse(CHANGED.plan("push", None, "feature") & {"desktop", "compat"})
+            self.assertEqual(CHANGED.plan(event, None, ref), CHANGED.FULL | {"portable", "desktop"})
+        self.assertFalse(CHANGED.plan("push", None, "feature") & {"desktop"})
 
     def test_native_routing_preserves_desktop_coverage_and_scopes_runner_proof(self):
         workflows = SCRIPT.parents[1] / ".github/workflows"
@@ -65,17 +65,13 @@ class AppleVerificationTests(FixtureTestCase):
         for workflow in (verify, codeql):
             self.assertIn("apple_runner: ${{ steps.runner.outputs.label }}", workflow)
             self.assertIn("python3 scripts/verify-changed.py --apple-runner", workflow)
-        for name in ("verify", "apple-builds", "ios-core", "tvos-core", "mac-core", "sequoia"):
+        for name in ("verify", "apple-builds", "ios-core", "tvos-core", "mac-core"):
             job = re.split(r"\n  [a-z][a-z-]*:\n", verify.split(f"  {name}:\n")[1])[0]
-            if name == "sequoia":
-                self.assertIn("runs-on: macos-15", job)
-                self.assertIn("continue-on-error: true", job)
-            else:
-                self.assertIn("runs-on: ${{ needs.changes.outputs.apple_runner }}", job)
+            self.assertIn("runs-on: ${{ needs.changes.outputs.apple_runner }}", job)
                 self.assertNotIn("GLIMMER_M4_ADMISSION", job.split("    steps:\n")[0])
                 self.assertLess(job.index("--require-proof"), job.index("actions/checkout@"))
 
-        extended = verify.split("  extended:\n")[1].split("\n  sequoia:\n")[0]
+        extended = verify.split("  extended:\n")[1].split("\n  fuzz:\n")[0]
         self.assertIn("runs-on: ${{ needs.changes.outputs.apple_runner }}", extended)
         self.assertLess(extended.index("--require-proof"), extended.index("actions/checkout@"))
 

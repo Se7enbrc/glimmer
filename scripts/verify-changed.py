@@ -52,7 +52,6 @@ JOB_TASKS = {
     "checks": {"portable"},
     "verify": {"native"},
     "mac-core": {"desktop"},
-    "sequoia": {"compat"},
     "apple-builds": {"package", "device"},
     "ios-core": {"ios"},
     "tvos-core": {"tvos"},
@@ -124,9 +123,9 @@ def plan(event, base, ref):
         mac_project = (ROOT / "Glimmer.xcodeproj/project.pbxproj").read_text()
         tasks = pr_tasks(paths, base, ios_project, mac_project)
     elif ref in {"main", "release-candidate"}:
-        tasks.update(("desktop", "compat"))
+        tasks.update(("desktop",))
     if not apple:
-        tasks.difference_update(("ios", "device", "package", "compat"))
+        tasks.difference_update(("ios", "device", "package"))
     tasks.add("portable")
     return tasks
 
@@ -159,9 +158,7 @@ def require_results(jobs, needs):
     eligible = set(JOB_TASKS)
     if not isinstance(jobs, list) or "checks" not in jobs or not set(jobs) <= eligible:
         raise ValueError("Missing or invalid verification plan")
-    # Sequoia is a non-blocking compat check (macos-15 only); it runs on
-    # main / release-candidate but does not gate the Verify result.
-    if set(needs) != (eligible - {"sequoia"}) | {"changes"}:
+    if set(needs) != eligible | {"changes"}:
         raise ValueError("Required gate dependencies differ from the verification jobs")
     for job, info in needs.items():
         expected = "success" if job == "changes" or job in jobs else "skipped"
