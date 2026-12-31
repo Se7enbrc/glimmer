@@ -54,9 +54,12 @@ class AppleVerificationTests(FixtureTestCase):
                 self.assertEqual(CHANGED.plan("pull_request", None, "1/merge"), CHANGED.FULL | {"portable"})
 
     def test_main_and_direct_candidate_dispatch_run_every_job(self):
-        for event, ref in (("push", "main"), ("workflow_dispatch", "release-candidate")):
-            self.assertEqual(CHANGED.plan(event, None, ref), CHANGED.FULL | {"portable", "desktop", "compat"})
-        self.assertFalse(CHANGED.plan("push", None, "feature") & {"desktop", "compat"})
+        # Verify workflow is light on main and release-candidate; the
+        # full battery lives in the actual release (release.yml).
+        self.assertEqual(CHANGED.plan("push", None, "main"), {"native", "portable"})
+        self.assertEqual(CHANGED.plan("workflow_dispatch", None, "release-candidate"),
+                         {"native", "portable", "desktop"})
+        self.assertFalse(CHANGED.plan("push", None, "feature") & {"desktop"})
 
     def test_native_routing_preserves_desktop_coverage_and_scopes_runner_proof(self):
         workflows = SCRIPT.parents[1] / ".github/workflows"
@@ -65,14 +68,15 @@ class AppleVerificationTests(FixtureTestCase):
         for workflow in (verify, codeql):
             self.assertIn("apple_runner: ${{ steps.runner.outputs.label }}", workflow)
             self.assertIn("python3 scripts/verify-changed.py --apple-runner", workflow)
-        for name in ("verify", "apple-builds", "ios-core", "tvos-core", "mac-core", "sequoia"):
+        for name in ("verify", "apple-builds", "ios-core", "tvos-core", "mac-core"):
             job = re.split(r"\n  [a-z][a-z-]*:\n", verify.split(f"  {name}:\n")[1])[0]
-            if name in {"mac-core", "sequoia"}:
-                self.assertIn("runs-on: " + {"mac-core":"macos-26", "sequoia":"macos-15"}[name], job)
-            else:
-                self.assertIn("runs-on: ${{ needs.changes.outputs.apple_runner }}", job)
-                self.assertNotIn("GLIMMER_M4_ADMISSION", job.split("    steps:\n")[0])
-                self.assertLess(job.index("--require-proof"), job.index("actions/checkout@"))
+            self.assertIn("runs-on: ${{ needs.changes.outputs.apple_runner }}", job)
+            self.assertNotIn("GLIMMER_M4_ADMISSION", job.split("    steps:\n")[0])
+            self.assertLess(job.index("--require-proof"), job.index("actions/checkout@"))
+
+        extended = verify.split("  extended:\n")[1].split("\n  fuzz:\n")[0]
+        self.assertIn("runs-on: ${{ needs.changes.outputs.apple_runner }}", extended)
+        self.assertLess(extended.index("--require-proof"), extended.index("actions/checkout@"))
 
     def test_apple_runner_admits_only_reviewed_refs_and_actors(self):
         owner, repo = "Se7enbrc", "Se7enbrc/glimmer"

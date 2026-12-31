@@ -31,7 +31,7 @@ class IOSCIShardTests(FixtureTestCase):
         self.assertEqual(included, {f"GlimmerTests/{suite}" for suite in suites})
         workflow = (ROOT / ".github/workflows/verify.yml").read_text()
         core_job = workflow.split("  ios-core:\n", 1)[1].split("  extended:\n", 1)[0]
-        acceptance = workflow.split("  extended:\n", 1)[1].split("  sequoia:\n", 1)[0]
+        acceptance = workflow.split("  extended:\n", 1)[1].split("  fuzz:\n", 1)[0]
         self.assertIn("python3 scripts/ci-local.py core", core_job)
         self.assertNotIn("ios-tests.tgz", core_job)
         self.assertIn("inputs.mode == 'acceptance'", acceptance)

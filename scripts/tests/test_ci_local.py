@@ -233,7 +233,7 @@ class CILocalTests(FixtureTestCase):
         workflow = (ROOT / ".github/workflows/verify.yml").read_text()
         self.assertNotIn("matrix:", workflow)
         self.assertNotIn("schedule:", workflow)
-        extended = workflow.split("  extended:\n", 1)[1].split("  sequoia:\n", 1)[0]
+        extended = workflow.split("  extended:\n", 1)[1].split("  fuzz:\n", 1)[0]
         self.assertIn("needs: changes", extended)
         self.assertIn("github.event_name == 'workflow_dispatch' && inputs.mode == 'acceptance'", " ".join(extended.split()))
         self.assertIn("scripts/ci-local.py acceptance", extended)

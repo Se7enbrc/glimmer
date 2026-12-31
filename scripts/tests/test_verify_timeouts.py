@@ -30,7 +30,6 @@ class VerificationTimeoutTests(FixtureTestCase):
     def test_test_steps_leave_time_for_failure_uploads(self):
         for job, step in (("verify", "Build the shared Mac test products"),
                           ("verify", "Check native tooling"), ("mac-core", "Run Mac tests"),
-                          ("sequoia", "Run the unit tests on macOS 15"),
                           ("ios-core", "Build Simulator tests and run core"),
                           ("apple-builds", "Build and test the source package"),
                           ("apple-builds", "Build engine for device and Simulator"),
@@ -48,7 +47,6 @@ class VerificationTimeoutTests(FixtureTestCase):
         for job, step, paths in (
             ("mac-core", "Save Mac results", ("build/logs/", "build/Logs/Test/")),
             ("mac-core", "Upload Swift coverage", ("build/coverage/swift/",)),
-            ("sequoia", "Save macOS 15 results", ("build/logs/", "build/sequoia.xcresult")),
             ("ios-core", "Save core results", ("iOS/build/ci/core/",)),
             ("extended", "Save hosted acceptance evidence", ("iOS/build/ci/render/", "build/logs/", "build/acceptance/")),
             ("extended", "Preserve acceptance ledger", ("build/acceptance/ledger.json", "build/acceptance/summary.md")),
@@ -67,7 +65,6 @@ class VerificationTimeoutTests(FixtureTestCase):
         for job, step, path in (
             ("apple-builds", "Build and test the source package", "build/logs/package-test.log"),
             ("apple-builds", "Build production iPhone app without signing", "iOS/build/logs/device.log"),
-            ("sequoia", "Run the unit tests on macOS 15", "build/logs/sequoia.log"),
             ("fuzz", "Fuzz protocol parsers", "build/logs/fuzz.log"),
         ):
             with self.subTest(job=job, step=step):
@@ -97,11 +94,3 @@ class VerificationTimeoutTests(FixtureTestCase):
                 self.assertEqual(RUNNER.run(command, log, timeout=1), 124)
                 self.assertIn("before timeout", log.read_text())
                 self.assertIn("process group terminated", log.read_text())
-
-    def test_sequoia_passes_result_bundle_to_xcodebuild(self):
-        step = self.step(self.job("sequoia"), "Run the unit tests on macOS 15")
-        self.assertIn("TEST_FLAGS='-resultBundlePath build/sequoia.xcresult'", step)
-        result = subprocess.run(["make", "-n", "test-run", "TEST_FLAGS=-resultBundlePath fixture.xcresult"],
-                                cwd=ROOT, capture_output=True, text=True, timeout=10, check=True)
-        command = result.stdout.split("xcodebuild test-without-building", 1)[1].split(";", 1)[0]
-        self.assertIn("-resultBundlePath fixture.xcresult", command)

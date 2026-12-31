@@ -52,7 +52,6 @@ JOB_TASKS = {
     "checks": {"portable"},
     "verify": {"native"},
     "mac-core": {"desktop"},
-    "sequoia": {"compat"},
     "apple-builds": {"package", "device"},
     "ios-core": {"ios"},
     "tvos-core": {"tvos"},
@@ -117,16 +116,23 @@ def plan(event, base, ref):
     if any(layout) and not all(layout):
         raise ValueError("Incomplete Apple project layout")
     apple = all(layout)
-    tasks = FULL.copy()
     if event == "pull_request":
         paths = changed_paths(base)
         ios_project = (ROOT / "iOS/Glimmer.xcodeproj/project.pbxproj").read_text() if apple else ""
         mac_project = (ROOT / "Glimmer.xcodeproj/project.pbxproj").read_text()
         tasks = pr_tasks(paths, base, ios_project, mac_project)
-    elif ref in {"main", "release-candidate"}:
-        tasks.update(("desktop", "compat"))
+    else:
+        # Light in the Verify workflow: PRs are selective, and main
+        # pushes only build-check the native tree. A release-candidate
+        # also runs mac-core (desktop), which the release's
+        # verify-tests step consumes as desktop_test_job evidence.
+        # The full battery lives in the actual release
+        # (release.yml candidate / promote), not in every RC cut.
+        tasks = {"native"}
+        if ref == "release-candidate":
+            tasks.add("desktop")
     if not apple:
-        tasks.difference_update(("ios", "device", "package", "compat"))
+        tasks.difference_update(("ios", "device", "package"))
     tasks.add("portable")
     return tasks
 
