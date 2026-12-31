@@ -122,11 +122,15 @@ def plan(event, base, ref):
         mac_project = (ROOT / "Glimmer.xcodeproj/project.pbxproj").read_text()
         tasks = pr_tasks(paths, base, ios_project, mac_project)
     else:
-        # Light everywhere in the Verify workflow: PRs are selective,
-        # and main / release-candidate pushes only build-check the
-        # native tree. The full battery lives in the actual release
+        # Light in the Verify workflow: PRs are selective, and main
+        # pushes only build-check the native tree. A release-candidate
+        # also runs mac-core (desktop), which the release's
+        # verify-tests step consumes as desktop_test_job evidence.
+        # The full battery lives in the actual release
         # (release.yml candidate / promote), not in every RC cut.
         tasks = {"native"}
+        if ref == "release-candidate":
+            tasks.add("desktop")
     if not apple:
         tasks.difference_update(("ios", "device", "package"))
     tasks.add("portable")

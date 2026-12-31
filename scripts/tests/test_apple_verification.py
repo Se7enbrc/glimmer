@@ -58,7 +58,7 @@ class AppleVerificationTests(FixtureTestCase):
         # full battery lives in the actual release (release.yml).
         self.assertEqual(CHANGED.plan("push", None, "main"), {"native", "portable"})
         self.assertEqual(CHANGED.plan("workflow_dispatch", None, "release-candidate"),
-                         {"native", "portable"})
+                         {"native", "portable", "desktop"})
         self.assertFalse(CHANGED.plan("push", None, "feature") & {"desktop"})
 
     def test_native_routing_preserves_desktop_coverage_and_scopes_runner_proof(self):
