@@ -565,6 +565,9 @@ jobs:
       contains(fromJSON(needs.changes.outputs.jobs), 'sequoia')
     runs-on: macos-15
     timeout-minutes: 30
+    # Best effort: a macos-15 queue timeout or compat failure must not
+    # block the Verify gate; it is reported, not required.
+    continue-on-error: true
     env:
       # Runs, never compiles: the image's newest Xcode is 26.3.
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer

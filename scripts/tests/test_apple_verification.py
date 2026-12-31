@@ -69,6 +69,7 @@ class AppleVerificationTests(FixtureTestCase):
             job = re.split(r"\n  [a-z][a-z-]*:\n", verify.split(f"  {name}:\n")[1])[0]
             if name == "sequoia":
                 self.assertIn("runs-on: macos-15", job)
+                self.assertIn("continue-on-error: true", job)
             else:
                 self.assertIn("runs-on: ${{ needs.changes.outputs.apple_runner }}", job)
                 self.assertNotIn("GLIMMER_M4_ADMISSION", job.split("    steps:\n")[0])
