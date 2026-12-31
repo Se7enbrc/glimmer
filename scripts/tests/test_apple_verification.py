@@ -19,7 +19,7 @@ class AppleVerificationTests(FixtureTestCase):
         # Prettier wraps long needs lists, so the flow sequence may span lines.
         needs = re.search(r"    needs:\s+\[(.*?)\]", gate, re.DOTALL)[1]
         jobs = {job.strip() for job in needs.split(",") if job.strip()}
-        self.assertEqual(jobs, {"changes", *CHANGED.JOB_TASKS})
+        self.assertEqual(jobs, {"changes", *CHANGED.JOB_TASKS} - {"sequoia"})
         self.assertIn("NEEDS: ${{ toJSON(needs) }}", gate)
         for plan in (["checks"], ["checks", "verify", "ios-core"], sorted(CHANGED.JOB_TASKS)):
             needs = {job: {"result": "success" if job in ["changes", *plan] else "skipped"} for job in jobs}
@@ -67,12 +67,16 @@ class AppleVerificationTests(FixtureTestCase):
             self.assertIn("python3 scripts/verify-changed.py --apple-runner", workflow)
         for name in ("verify", "apple-builds", "ios-core", "tvos-core", "mac-core", "sequoia"):
             job = re.split(r"\n  [a-z][a-z-]*:\n", verify.split(f"  {name}:\n")[1])[0]
-            if name in {"mac-core", "sequoia"}:
-                self.assertIn("runs-on: " + {"mac-core":"macos-26", "sequoia":"macos-15"}[name], job)
+            if name == "sequoia":
+                self.assertIn("runs-on: macos-15", job)
             else:
                 self.assertIn("runs-on: ${{ needs.changes.outputs.apple_runner }}", job)
                 self.assertNotIn("GLIMMER_M4_ADMISSION", job.split("    steps:\n")[0])
                 self.assertLess(job.index("--require-proof"), job.index("actions/checkout@"))
+
+        extended = verify.split("  extended:\n")[1].split("\n  sequoia:\n")[0]
+        self.assertIn("runs-on: ${{ needs.changes.outputs.apple_runner }}", extended)
+        self.assertLess(extended.index("--require-proof"), extended.index("actions/checkout@"))
 
     def test_apple_runner_admits_only_reviewed_refs_and_actors(self):
         owner, repo = "Se7enbrc", "Se7enbrc/glimmer"

@@ -159,7 +159,9 @@ def require_results(jobs, needs):
     eligible = set(JOB_TASKS)
     if not isinstance(jobs, list) or "checks" not in jobs or not set(jobs) <= eligible:
         raise ValueError("Missing or invalid verification plan")
-    if set(needs) != eligible | {"changes"}:
+    # Sequoia is a non-blocking compat check (macos-15 only); it runs on
+    # main / release-candidate but does not gate the Verify result.
+    if set(needs) != (eligible - {"sequoia"}) | {"changes"}:
         raise ValueError("Required gate dependencies differ from the verification jobs")
     for job, info in needs.items():
         expected = "success" if job == "changes" or job in jobs else "skipped"

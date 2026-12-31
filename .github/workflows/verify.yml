@@ -190,11 +190,17 @@ jobs:
     if:
       inputs.mode != 'acceptance' &&
       contains(fromJSON(needs.changes.outputs.jobs), 'mac-core')
-    runs-on: macos-26
+    runs-on: ${{ needs.changes.outputs.apple_runner }}
     timeout-minutes: 30
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
+      - name: Verify M4 admission
+        if: runner.environment == 'self-hosted'
+        env:
+          GLIMMER_M4_ADMISSION: ${{ secrets.GLIMMER_M4_ADMISSION }}
+        run: /Library/GlimmerActions/accept-job.sh --require-proof
+
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -491,11 +497,17 @@ jobs:
     name: Release acceptance
     needs: changes
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'acceptance'
-    runs-on: macos-26
+    runs-on: ${{ needs.changes.outputs.apple_runner }}
     timeout-minutes: 100
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
+      - name: Verify M4 admission
+        if: runner.environment == 'self-hosted'
+        env:
+          GLIMMER_M4_ADMISSION: ${{ secrets.GLIMMER_M4_ADMISSION }}
+        run: /Library/GlimmerActions/accept-job.sh --require-proof
+
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -661,7 +673,6 @@ jobs:
         apple-builds,
         ios-core,
         tvos-core,
-        sequoia,
         fuzz,
       ]
     if:
