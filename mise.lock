@@ -54,20 +54,20 @@ url_api = "https://api.github.com/repos/cli/cli/releases/assets/892606479"
 provenance = "github-attestations"
 
 [[tools."aqua:jdx/hk"]]
-version = "2.18.0"
+version = "2.19.0"
 backend = "aqua:jdx/hk"
-specifiers = ["2.18.0"]
+specifiers = ["2.19.0"]
 
 [tools."aqua:jdx/hk"."platforms.linux-x64"]
-checksum = "sha256:f9e7474101c07082c5c2f527a133099429d744fe82d8cc5f61f58e5e1095e6dd"
-url = "https://github.com/jdx/hk/releases/download/v2.18.0/hk-x86_64-unknown-linux-gnu.tar.gz"
-url_api = "https://api.github.com/repos/jdx/hk/releases/assets/903038684"
+checksum = "sha256:3ce40379a3889c7b8459dc68d6f266619c92367c277564543511fe1ae0dc7e07"
+url = "https://github.com/jdx/hk/releases/download/v2.19.0/hk-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/jdx/hk/releases/assets/942208881"
 provenance = "github-attestations"
 
 [tools."aqua:jdx/hk"."platforms.macos-arm64"]
-checksum = "sha256:89beae745e524c261604c859eee0e90cff079dd5642dd89d71422eea5c5daa01"
-url = "https://github.com/jdx/hk/releases/download/v2.18.0/hk-aarch64-apple-darwin.tar.gz"
-url_api = "https://api.github.com/repos/jdx/hk/releases/assets/903038579"
+checksum = "sha256:f3c3926c9ad6d2973a4fb84eab7aca28c6bf678731a6a578d069764bf3224682"
+url = "https://github.com/jdx/hk/releases/download/v2.19.0/hk-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/jdx/hk/releases/assets/942208764"
 provenance = "github-attestations"
 
 [[tools."aqua:koalaman/shellcheck"]]
@@ -116,21 +116,21 @@ url_api = "https://api.github.com/repos/rhysd/actionlint/releases/assets/3849248
 provenance = "github-attestations"
 
 [[tools."aqua:trufflesecurity/trufflehog"]]
-version = "3.100.2"
+version = "3.101.0"
 backend = "aqua:trufflesecurity/trufflehog"
-specifiers = ["3.100.2"]
+specifiers = ["3.101.0"]
 
 [tools."aqua:trufflesecurity/trufflehog"."platforms.linux-x64"]
-checksum = "sha256:95768c11ecada399e88df145e9ea00fee3a83f473a63498892b492b168b06ee6"
+checksum = "sha256:6e23e5a51c4be627243c31300c3b00f0aa8582d8de691c6be1d0a0b4e4108b67"
 checksum_source = "mise-versions"
-url = "https://github.com/trufflesecurity/trufflehog/releases/download/v3.100.2/trufflehog_3.100.2_linux_amd64.tar.gz"
-url_api = "https://api.github.com/repos/trufflesecurity/trufflehog/releases/assets/896622615"
+url = "https://github.com/trufflesecurity/trufflehog/releases/download/v3.101.0/trufflehog_3.101.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/trufflesecurity/trufflehog/releases/assets/924075549"
 
 [tools."aqua:trufflesecurity/trufflehog"."platforms.macos-arm64"]
-checksum = "sha256:a80f1a5414c21d37ca9d3a02db71f5a104e6e0107e2214caed75136475a8786c"
+checksum = "sha256:d6877745ab92dfec44e80b56c88e32c0605997e680daaf161c1c88200e6a5a8c"
 checksum_source = "mise-versions"
-url = "https://github.com/trufflesecurity/trufflehog/releases/download/v3.100.2/trufflehog_3.100.2_darwin_arm64.tar.gz"
-url_api = "https://api.github.com/repos/trufflesecurity/trufflehog/releases/assets/896622617"
+url = "https://github.com/trufflesecurity/trufflehog/releases/download/v3.101.0/trufflehog_3.101.0_darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/trufflesecurity/trufflehog/releases/assets/924075541"
 
 [[tools."aqua:zizmorcore/zizmor"]]
 version = "1.33.1"
@@ -175,10 +175,10 @@ backend = "npm:prettier"
 specifiers = ["4.0.0-alpha.13"]
 
 [[tools."pipx:coverage"]]
-version = "7.18.0"
+version = "7.18.1"
 backend = "pipx:coverage"
-specifiers = ["7.18.0"]
-uv = { path = ".mise/locks/pipx-coverage/7.18.0", digest = "sha256:4f42e5933ad958ee65c4b6bd395b052553aed5eaef6744c5d9cab00b06c80c2f" }
+specifiers = ["7.18.1"]
+uv = { path = ".mise/locks/pipx-coverage/7.18.1", digest = "sha256:6be531f097131916ccc3924dc6e5705fd4c253544bb0a3ed8ff2d34997188e9d" }
 
 [[tools."pipx:yamllint"]]
 version = "1.38.0"
