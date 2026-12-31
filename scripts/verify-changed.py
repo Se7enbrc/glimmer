@@ -116,14 +116,20 @@ def plan(event, base, ref):
     if any(layout) and not all(layout):
         raise ValueError("Incomplete Apple project layout")
     apple = all(layout)
-    tasks = FULL.copy()
     if event == "pull_request":
         paths = changed_paths(base)
         ios_project = (ROOT / "iOS/Glimmer.xcodeproj/project.pbxproj").read_text() if apple else ""
         mac_project = (ROOT / "Glimmer.xcodeproj/project.pbxproj").read_text()
         tasks = pr_tasks(paths, base, ios_project, mac_project)
-    elif ref in {"main", "release-candidate"}:
+    elif ref == "release-candidate":
+        # Only a full release gets the full Verify matrix. PRs are
+        # selective, and main pushes only build-check the native tree;
+        # the candidate branch re-runs everything for the exact sha.
+        tasks = FULL.copy()
         tasks.update(("desktop",))
+    else:
+        # main (and any other push) is light: native build + portable.
+        tasks = {"native"}
     if not apple:
         tasks.difference_update(("ios", "device", "package"))
     tasks.add("portable")
