@@ -38,13 +38,7 @@ jobs:
     if: >-
       github.repository == 'Se7enbrc/glimmer' && inputs.operation == 'candidate'
       && github.ref == 'refs/heads/release-candidate'
-    runs-on:
-      ${{ github.repository == 'Se7enbrc/glimmer' && github.event_name ==
-      'workflow_dispatch' && github.ref == 'refs/heads/release-candidate' &&
-      contains(fromJSON('["Se7enbrc","glimmer-ugfugl-io-release[bot]"]'),
-      github.actor) &&
-      contains(fromJSON('["Se7enbrc","glimmer-ugfugl-io-release[bot]"]'),
-      github.triggering_actor) && 'glimmer-native-m4' || 'macos-26' }}
+    runs-on: glimmer-native-m4
     timeout-minutes: 25
     permissions:
       contents: read
@@ -140,15 +134,7 @@ jobs:
       ((inputs.operation == 'candidate' && needs.build.result == 'success') ||
       (inputs.operation == 'promote' && github.ref == 'refs/heads/main'))
     environment: release
-    runs-on:
-      ${{ github.repository == 'Se7enbrc/glimmer' && github.event_name ==
-      'workflow_dispatch' &&
-      contains(fromJSON('["refs/heads/main","refs/heads/release-candidate"]'),
-      github.ref) &&
-      contains(fromJSON('["Se7enbrc","glimmer-ugfugl-io-release[bot]"]'),
-      github.actor) &&
-      contains(fromJSON('["Se7enbrc","glimmer-ugfugl-io-release[bot]"]'),
-      github.triggering_actor) && 'glimmer-native-m4' || 'macos-26' }}
+    runs-on: glimmer-native-m4
     timeout-minutes: 30
     permissions:
       contents: read
@@ -326,13 +312,7 @@ jobs:
     needs: sign-and-publish
     if: inputs.operation == 'promote'
     environment: release
-    runs-on:
-      ${{ github.repository == 'Se7enbrc/glimmer' && github.event_name ==
-      'workflow_dispatch' && github.ref == 'refs/heads/main' &&
-      contains(fromJSON('["Se7enbrc","glimmer-ugfugl-io-release[bot]"]'),
-      github.actor) &&
-      contains(fromJSON('["Se7enbrc","glimmer-ugfugl-io-release[bot]"]'),
-      github.triggering_actor) && 'glimmer-native-m4' || 'macos-26' }}
+    runs-on: glimmer-native-m4
     timeout-minutes: 15
     permissions:
       contents: read

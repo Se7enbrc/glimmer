@@ -20,12 +20,11 @@ concurrency:
 jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
+    if:
+      github.repository == 'Se7enbrc/glimmer' && github.ref == 'refs/heads/main'
     runs-on:
-      ${{ matrix.language == 'swift' && (github.repository == 'Se7enbrc/glimmer'
-      && github.ref == 'refs/heads/main' && github.actor ==
-      github.repository_owner && github.triggering_actor ==
-      github.repository_owner && 'glimmer-native-m4' || 'macos-26') ||
-      'ubuntu-latest' }}
+      ${{ matrix.language == 'swift' && 'glimmer-native-m4' || 'ubuntu-latest'
+      }}
     timeout-minutes: 90
     permissions:
       contents: read

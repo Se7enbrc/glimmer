@@ -31,7 +31,6 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      apple_runner: ${{ steps.runner.outputs.label }}
       jobs: ${{ steps.decide.outputs.jobs }}
       tasks: ${{ steps.decide.outputs.tasks }}
     steps:
@@ -40,11 +39,6 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
-
-      - name: Select the Apple runner
-        id: runner
-        run:
-          python3 scripts/verify-changed.py --apple-runner >> "$GITHUB_OUTPUT"
 
       - name: Decide
         id: decide
@@ -91,8 +85,12 @@ jobs:
   apple:
     name: Verify (Apple)
     needs: changes
-    if: contains(fromJSON(needs.changes.outputs.jobs), 'apple')
-    runs-on: ${{ needs.changes.outputs.apple_runner }}
+    if: >-
+      github.repository == 'Se7enbrc/glimmer' && (github.event_name !=
+      'pull_request' || github.event.pull_request.head.repo.full_name ==
+      github.repository) && contains(fromJSON(needs.changes.outputs.jobs),
+      'apple')
+    runs-on: glimmer-native-m4
     timeout-minutes: 35
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer

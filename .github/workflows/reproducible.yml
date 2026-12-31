@@ -14,11 +14,9 @@ permissions:
 jobs:
   compare:
     name: Build twice and compare
-    runs-on:
-      ${{ github.repository == 'Se7enbrc/glimmer' && github.ref ==
-      'refs/heads/main' && github.actor == github.repository_owner &&
-      github.triggering_actor == github.repository_owner && 'glimmer-native-m4'
-      || 'macos-26' }}
+    if:
+      github.repository == 'Se7enbrc/glimmer' && github.ref == 'refs/heads/main'
+    runs-on: glimmer-native-m4
     timeout-minutes: 60
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
