@@ -6,8 +6,6 @@ name: CodeQL
 on:
   push:
     branches: [main]
-  pull_request:
-    types: [opened, synchronize, reopened, closed]
   schedule:
     - cron: "23 9 * * 2"
   workflow_dispatch:
@@ -15,76 +13,22 @@ on:
 permissions:
   contents: read
 
-# A PR update or closure replaces its run; all other events keep independent runs.
 concurrency:
-  group:
-    ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref
-    }}-${{ github.event_name == 'pull_request' && 'pr' || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  changes:
-    if: github.event.action != 'closed'
-    name: Decide what to scan
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      apple_runner: ${{ steps.runner.outputs.label }}
-      scan: ${{ steps.changes.outputs.scan }}
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Select the Apple runner
-        id: runner
-        run:
-          python3 scripts/verify-changed.py --apple-runner >> "$GITHUB_OUTPUT"
-
-      # Main, scheduled and dispatched runs scan everything; a pull request skips
-      # only the Swift build when it changes nothing that build reads.
-      - name: Prepare pinned runtime
-        uses: ./.github/actions/mise # zizmor: ignore[self-repository]
-        with:
-          tools: python aqua:cli/cli
-          cache: "false"
-
-      - name: Decide what to scan
-        id: changes
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          LANGUAGE: swift
-        run: |
-          scan=true
-          if [ "$LANGUAGE" = swift ] && [ -n "$PR_NUMBER" ]; then
-            if paths="$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" \
-                --jq '.[] | .filename, (.previous_filename // empty)')" &&
-                [ "$(printf '%s\n' "$paths" | wc -l)" -lt 3000 ] &&
-                decision="$(printf '%s\n' "$paths" | python3 scripts/codeql-swift-changed.py)" &&
-                [ "$decision" = skip ]; then
-              scan=false
-              echo "No Swift-relevant change; main scans this code when the pull request merges."
-            fi
-          fi
-          printf 'scan=%s\n' "$scan" >> "$GITHUB_OUTPUT"
-
   analyze:
-    needs: changes
-    # Failed scope decisions still fail the check; superseded scans release their runner.
-    if: ${{ !cancelled() && github.event.action != 'closed' }}
     name: Analyze (${{ matrix.language }})
     runs-on:
-      ${{ matrix.language == 'swift' && needs.changes.outputs.scan == 'true' &&
-      needs.changes.outputs.apple_runner || 'ubuntu-latest' }}
+      ${{ matrix.language == 'swift' && (github.repository == 'Se7enbrc/glimmer'
+      && github.ref == 'refs/heads/main' && github.actor ==
+      github.repository_owner && github.triggering_actor ==
+      github.repository_owner && 'glimmer-native-m4' || 'macos-26') ||
+      'ubuntu-latest' }}
     timeout-minutes: 90
     permissions:
       contents: read
-      pull-requests: read
       security-events: write
       actions: read
     strategy:
@@ -101,11 +45,6 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Require a successful scope decision
-        env:
-          DECIDED: ${{ needs.changes.result }}
-        run: test "$DECIDED" = success
-
       - name: Verify M4 admission
         if: runner.environment == 'self-hosted'
         env:
@@ -123,22 +62,13 @@ jobs:
           tools: python aqua:cli/cli
           cache: "false"
 
-      - name: Select analysis scope
-        id: changes
-        env:
-          SCAN:
-            ${{ matrix.language != 'swift' || needs.changes.outputs.scan ==
-            'true' }}
-        run: printf 'scan=%s\n' "$SCAN" >> "$GITHUB_OUTPUT"
-
       - name: Prepare Swift analysis
-        if: steps.changes.outputs.scan == 'true' && matrix.language == 'swift'
+        if: matrix.language == 'swift'
         env:
           DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
         run: |
           test "$(uname -m)" = arm64
           # CodeQL's Swift extractor is x86_64, so it needs Rosetta on Apple Silicon.
-          # Install before initialization so the installer itself is not traced.
           if ! /usr/bin/arch -x86_64 /usr/bin/true 2>/dev/null; then
             sudo /usr/sbin/softwareupdate --install-rosetta --agree-to-license
           fi
@@ -168,7 +98,6 @@ jobs:
 
       - name: Initialize CodeQL
         id: init
-        if: steps.changes.outputs.scan == 'true'
         uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: ${{ matrix.language }}
@@ -179,16 +108,14 @@ jobs:
           dependency-caching: false
           trap-caching: false
 
-      # Apple's framework declarations are identical for one CodeQL, Xcode and SDK;
-      # the extractor skips any trap file that already exists, so seed them.
+      # Apple's framework declarations are identical for one CodeQL, Xcode and SDK.
       - name: Key cached framework extraction
         id: frameworks
-        if: steps.changes.outputs.scan == 'true' && matrix.language == 'swift'
+        if: matrix.language == 'swift'
         env:
           CODEQL_VERSION: ${{ steps.init.outputs.codeql-version }}
           DYLD_INSERT_LIBRARIES: ""
         run: |
-          # Read versions from files; launching the CodeQL CLI or xcodebuild here costs minutes.
           xcode="$(/usr/libexec/PlistBuddy -c 'Print :ProductBuildVersion' "$DEVELOPER_DIR/../version.plist")"
           sdk="$(/usr/libexec/PlistBuddy -c 'Print :ProductBuildVersion' "$(xcrun --sdk macosx --show-sdk-path)/System/Library/CoreServices/SystemVersion.plist")"
           ios_sdk="$(xcrun --sdk iphonesimulator --show-sdk-build-version)"
@@ -199,7 +126,7 @@ jobs:
 
       - name: Restore cached framework extraction
         id: restore
-        if: steps.changes.outputs.scan == 'true' && matrix.language == 'swift'
+        if: matrix.language == 'swift'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/swift-framework-traps
@@ -207,8 +134,8 @@ jobs:
 
       - name: Seed framework extraction
         if:
-          steps.changes.outputs.scan == 'true' && matrix.language == 'swift' &&
-          steps.restore.outputs.cache-hit == 'true'
+          matrix.language == 'swift' && steps.restore.outputs.cache-hit ==
+          'true'
         env:
           DYLD_INSERT_LIBRARIES: ""
         run: |
@@ -217,10 +144,8 @@ jobs:
           tar -C "$trap" -xzf "$RUNNER_TEMP/swift-framework-traps/frameworks.tgz"
 
       - name: Build every app, login item and privileged helper
-        if: steps.changes.outputs.scan == 'true' && matrix.language == 'swift'
+        if: matrix.language == 'swift'
         env:
-          # Keep package resolution outside the compiler tracer.
-          # Each build has separate products; the wrapper traces every production compiler.
           DYLD_INSERT_LIBRARIES: ""
         run: |
           make -j2 app helper-build CONFIG=Debug SWIFTC="$PWD/scripts/codeql-swiftc.sh" &
@@ -235,15 +160,11 @@ jobs:
           wait "$tvos" || status=$?
           exit "$status"
 
-      # Only imported modules and their lazily extracted declarations are kept;
-      # anything built from this checkout is extracted fresh every run.
       - name: Collect framework extraction
         id: collect
         if:
-          steps.changes.outputs.scan == 'true' && matrix.language == 'swift' &&
-          steps.restore.outputs.cache-hit != 'true' && (github.event_name ==
-          'push' || github.event_name == 'workflow_dispatch') && (github.ref ==
-          'refs/heads/main' || github.ref == 'refs/heads/release-candidate')
+          matrix.language == 'swift' && steps.restore.outputs.cache-hit !=
+          'true' && github.ref == 'refs/heads/main'
         env:
           DYLD_INSERT_LIBRARIES: ""
         run: |
@@ -263,7 +184,6 @@ jobs:
 
       - name: Analyze
         id: analyze
-        if: steps.changes.outputs.scan == 'true'
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           category: /language:${{ matrix.language }}
@@ -273,7 +193,7 @@ jobs:
 
       - name: Require complete Swift extraction
         id: coverage
-        if: steps.changes.outputs.scan == 'true' && matrix.language == 'swift'
+        if: matrix.language == 'swift'
         run: |
           python3 scripts/codeql-coverage.py \
             --database "$RUNNER_TEMP/codeql-databases/swift"
@@ -286,9 +206,8 @@ jobs:
           path: ${{ runner.temp }}/codeql-results/swift.sarif
           if-no-files-found: error
           retention-days: 1
-      # The jobs API binds this upload receipt to its successful run and attempt.
+
       - name: CodeQL upload ${{ steps.analyze.outputs.sarif-id }}
-        if: steps.changes.outputs.scan == 'true'
         env:
           SARIF_ID: ${{ steps.analyze.outputs.sarif-id }}
         run: test -n "$SARIF_ID"

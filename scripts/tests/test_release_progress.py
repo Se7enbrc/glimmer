@@ -4,6 +4,7 @@
 """Release waits report progress independently of blocking subprocesses."""
 
 from contextlib import nullcontext, redirect_stderr
+import importlib.util
 import io
 import json
 from pathlib import Path
@@ -12,12 +13,23 @@ import sys
 from unittest.mock import Mock, call, patch
 
 from fixture_git import FixtureTestCase
-from test_candidate_prepare import CUTTER, SHA
-from test_release_checks import CHECKS
 
-sys.path.insert(0, str(Path(__file__).parents[1]))
-import candidate_reservation as reservation
+SCRIPTS = Path(__file__).parents[1]
+sys.path.insert(0, str(SCRIPTS))
 import release_progress as progress
+
+SHA = 'a' * 40
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, SCRIPTS / f'{name}.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+CUTTER = load('release-candidate')
+CHECKS = load('release-checks')
 
 
 class ReleaseProgressTests(FixtureTestCase):
@@ -42,42 +54,11 @@ class ReleaseProgressTests(FixtureTestCase):
         for error in (ValueError('failed'), subprocess.TimeoutExpired('git', 300)):
             output = io.StringIO()
             with self.subTest(error=error), redirect_stderr(output):
-                with self.assertRaises(type(error)), progress.progress('reservation git push', 300):
+                with self.assertRaises(type(error)), progress.progress('git push', 300):
                     raise error
-            self.assertIn('Starting: reservation git push (timeout 300s)', output.getvalue())
-            self.assertIn('Ended: reservation git push (failed or interrupted', output.getvalue())
+            self.assertIn('Starting: git push (timeout 300s)', output.getvalue())
+            self.assertIn('Ended: git push (failed or interrupted', output.getvalue())
             self.assertNotIn('Completed:', output.getvalue())
-
-    def test_details_identify_the_pending_run_and_reservation_commands_are_visible(self):
-        output = io.StringIO()
-        with redirect_stderr(output), patch.object(reservation.subprocess, 'run', return_value=Mock(
-                returncode=0, stdout='refs')):
-            with progress.progress('candidate checks', 2700) as update:
-                update('waiting for https://github.com/Se7enbrc/glimmer/actions/runs/42')
-            reservation.git('push', '--atomic', 'origin')
-        self.assertIn('waiting for https://github.com/Se7enbrc/glimmer/actions/runs/42', output.getvalue())
-        self.assertIn('Starting: reservation git push:', output.getvalue())
-        self.assertIn('Completed: reservation git push:', output.getvalue())
-
-    def test_admission_start_and_end_include_delivery_and_controller_urls(self):
-        output = io.StringIO()
-        with redirect_stderr(output), patch.dict(reservation.os.environ, {'GITHUB_RUN_ID': '42'}), \
-                patch.object(reservation, 'require'), patch.object(reservation.time, 'monotonic', return_value=0):
-            reservation.wait(SHA, Mock(), lambda _: nullcontext())
-        for text in ('Starting: delivery admission', 'timeout 1200s', 'Completed: delivery admission',
-                     '/actions/runs/42', '/actions/workflows/candidate-delivery.yml'):
-            self.assertIn(text, output.getvalue())
-
-    def test_candidate_checks_name_runs_and_report_failure_end(self):
-        output = io.StringIO()
-        with redirect_stderr(output), patch.object(CUTTER.candidate_reservation, 'reserve', return_value=False), \
-                patch.object(CUTTER, 'candidate_runs', return_value=[{'id': 42}]), \
-                patch.object(CUTTER.CHECKS, 'check', side_effect=ValueError('failed attempt')):
-            with self.assertRaisesRegex(ValueError, 'failed attempt'):
-                CUTTER.prepare_candidate(SHA, False)
-        for text in ('Starting: candidate Verify and CodeQL', 'timeout 2700s',
-                     '/actions/runs/42', 'Ended: candidate Verify and CodeQL'):
-            self.assertIn(text, output.getvalue())
 
     def test_hosted_readiness_gate_has_progress_and_a_total_api_budget(self):
         output = io.StringIO()
@@ -86,8 +67,8 @@ class ReleaseProgressTests(FixtureTestCase):
                 patch.object(CHECKS, 'read_budget', return_value=nullcontext()) as budget, \
                 patch.object(CHECKS, 'check'):
             CHECKS.main()
-        budget.assert_called_once_with(600)
-        for text in ('Starting: required checks', 'timeout 600s', 'Completed: required checks', f'/commit/{SHA}/checks'):
+        budget.assert_called_once_with(300)
+        for text in ('Starting: required checks', 'timeout 300s', 'Completed: required checks', f'/commit/{SHA}/checks'):
             self.assertIn(text, output.getvalue())
 
 
@@ -141,6 +122,6 @@ class ReleaseWaitDeadlineTests(FixtureTestCase):
         with redirect_stderr(output), patch.object(CUTTER, 'output', return_value=json.dumps(pages)), \
                 patch.object(CUTTER.subprocess, 'run', return_value=Mock(returncode=1, stderr='ERR: pending')):
             CUTTER.wait_for_checks(SHA, True)
-        for text in ('Starting: integration checks', 'timeout 5400s', 'macOS: in_progress',
-                     '/actions/runs/42', 'would wait up to 90 min', 'Completed: integration checks'):
+        for text in ('Starting: integration checks', 'timeout 2700s', 'macOS: in_progress',
+                     '/actions/runs/42', 'would wait up to 45 min', 'Completed: integration checks'):
             self.assertIn(text, output.getvalue())

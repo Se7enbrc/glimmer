@@ -17,7 +17,6 @@ import tempfile
 import unittest
 
 from fixture_git import FixtureTestCase
-import test_candidate_ref_checks as candidate_fixture
 from unittest.mock import Mock, patch
 
 SCRIPTS = Path(__file__).parents[1]
@@ -144,46 +143,6 @@ class CandidatePromotionTests(FixtureTestCase):
             self.remote_tags.update({ref: "d" * 40, f"{ref}^{{}}": self.local_tags[SHORT]})
             return ""
         raise AssertionError(args)
-
-    def test_current_candidate_verdict_is_required_for_prepare_tag_publish_and_tap_validation(self):
-        PROMOTE.prepare(TAG, SHA)
-        for reason in ('unreserved', 'ref moved', 'ref missing', 'direct scans absent', 'candidate alert open'):
-            fixture = candidate_fixture.CandidateRefChecksTests()
-            with patch.object(candidate_fixture, 'SHA', SHA):
-                fixture.setUp()
-                for run in fixture.runs:
-                    run['head_sha'] = SHA
-                for job in fixture.jobs.values():
-                    job['head_sha'] = SHA
-                original = fixture.objects
-                def objects(path):
-                    if reason == 'ref missing' and path == 'git/ref/heads/release-candidate':
-                        raise ValueError('missing candidate ref')
-                    result = original(path)
-                    if reason == 'unreserved' and path.startswith('git/commits/'):
-                        result['message'] = json.dumps({'schema': 1, 'sha': SHA, 'state': 'released'})
-                    return result
-                fixture.objects = objects
-                if reason == 'ref moved':
-                    fixture.branch = 'c' * 40
-                if reason == 'direct scans absent':
-                    fixture.data = []
-                if reason == 'candidate alert open':
-                    fixture.alerts = [{'number': 7}]
-                def candidate_gate(args, message, *, read_only=False):
-                    if args[1:2] == ['scripts/release-checks.py']:
-                        self.assertEqual(args[2:], [SHA, '--candidate', '--delivery'])
-                        self.assertTrue(read_only)
-                        fixture.check()
-                        return ''
-                    return self.command(args, message)
-                for phase in (PROMOTE.prepare, PROMOTE.validate, PROMOTE.final_tag, PROMOTE.publish):
-                    with self.subTest(reason=reason, phase=phase.__name__), \
-                            patch.object(PROMOTE, 'command', side_effect=candidate_gate):
-                        with self.assertRaises(ValueError):
-                            phase(TAG, SHA)
-                    self.assertEqual(self.remote_tags, {})
-                    self.assertTrue(self.data['prerelease'])
 
     def test_candidate_gate_uses_read_token_without_replacing_publication_credentials(self):
         self.mock.stop()

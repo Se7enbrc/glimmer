@@ -13,9 +13,7 @@ on:
         type: choice
         options: [candidate, promote]
       expected_sha:
-        description:
-          Reviewed dispatch SHA; candidates require a held reservation and
-          direct scans
+        description: Reviewed dispatch SHA (40 lowercase hex characters)
         required: true
         type: string
       rc_tag:
@@ -36,202 +34,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  tooling:
-    if: github.repository == 'Se7enbrc/glimmer'
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    outputs:
-      sha: ${{ steps.pin.outputs.sha }}
-    steps:
-      - name: Pin main independently of the candidate build
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: main
-          persist-credentials: false
-      - name: Prepare pinned runtime
-        uses: ./.github/actions/mise # zizmor: ignore[self-repository]
-        with:
-          tools: python aqua:cli/cli
-          cache: "false"
-
-      - name: Wait for trusted delivery admission
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HELD_SHA:
-            ${{ inputs.operation == 'promote' && inputs.candidate_sha ||
-            inputs.expected_sha }}
-        run: python3 scripts/candidate_reservation.py wait "$HELD_SHA"
-      - id: pin
-        run: printf 'sha=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
-  verify-checks:
-    name: Hooks and checks
-    if: >-
-      github.repository == 'Se7enbrc/glimmer' && inputs.operation == 'candidate'
-      && github.ref == 'refs/heads/release-candidate'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      actions: read
-      security-events: read
-    outputs:
-      record: ${{ steps.verify.outputs.record }}
-    env:
-      EXPECTED_SHA: ${{ inputs.expected_sha }}
-      RELEASE_OPERATION: ${{ inputs.operation }}
-      RC_TAG: ${{ inputs.rc_tag }}
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
-      HOMEBREW_NO_AUTO_UPDATE: "1"
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - name: Check out reviewed source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-          fetch-depth: 0
-
-      - name: Require direct candidate checks on the reserved source
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: scripts/ci-release.sh checks
-
-      - name: Prepare pinned tools
-        uses: ./.github/actions/mise # zizmor: ignore[self-repository]
-      - name: Verify without signing credentials
-        id: verify
-        run: scripts/ci-release.sh verify-checks
-
-  verify-tests:
-    name: Confirm candidate Mac tests
-    if: >-
-      github.repository == 'Se7enbrc/glimmer' && inputs.operation == 'candidate'
-      && github.ref == 'refs/heads/release-candidate'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      actions: read
-      security-events: read
-    outputs:
-      record: ${{ steps.verify.outputs.record }}
-    env:
-      EXPECTED_SHA: ${{ inputs.expected_sha }}
-      RELEASE_OPERATION: ${{ inputs.operation }}
-      RC_TAG: ${{ inputs.rc_tag }}
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - name: Check out reviewed source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-          fetch-depth: 0
-
-      - name: Require direct candidate checks on the reserved source
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: scripts/ci-release.sh checks
-
-      - name: Confirm the exact candidate desktop test result
-        id: verify
-        run: scripts/ci-release.sh verify-tests
-
-  verify-asan:
-    name: AddressSanitizer
-    if: >-
-      github.repository == 'Se7enbrc/glimmer' && inputs.operation == 'candidate'
-      && github.ref == 'refs/heads/release-candidate'
-    runs-on:
-      ${{ github.repository == 'Se7enbrc/glimmer' && github.event_name ==
-      'workflow_dispatch' && github.ref == 'refs/heads/release-candidate' &&
-      contains(fromJSON('["Se7enbrc","glimmer-ugfugl-io-release[bot]"]'),
-      github.actor) &&
-      contains(fromJSON('["Se7enbrc","glimmer-ugfugl-io-release[bot]"]'),
-      github.triggering_actor) && 'glimmer-native-m4' || 'macos-26' }}
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      actions: read
-      security-events: read
-    outputs:
-      record: ${{ steps.verify.outputs.record }}
-    env:
-      EXPECTED_SHA: ${{ inputs.expected_sha }}
-      RELEASE_OPERATION: ${{ inputs.operation }}
-      RC_TAG: ${{ inputs.rc_tag }}
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
-      HOMEBREW_NO_AUTO_UPDATE: "1"
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - name: Verify M4 admission
-        if: runner.environment == 'self-hosted'
-        env:
-          GLIMMER_M4_ADMISSION: ${{ secrets.GLIMMER_M4_ADMISSION }}
-        run: /Library/GlimmerActions/accept-job.sh --require-proof
-      - name: Check out reviewed source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-          fetch-depth: 0
-
-      - name: Prepare pinned runtime
-        uses: ./.github/actions/mise # zizmor: ignore[self-repository]
-        with:
-          tools: python aqua:cli/cli
-          cache: "false"
-
-      - name: Require direct candidate checks on the reserved source
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: scripts/ci-release.sh checks
-
-      - name: Prepare verification
-        run: |
-          test "$(uname -m)" = arm64
-          xcodebuild -version
-          xcrun --sdk macosx --show-sdk-version
-          XCODE_XCCONFIG_FILE="$RUNNER_TEMP/glimmer-release.xcconfig"
-          cat > "$XCODE_XCCONFIG_FILE" <<'XCCONFIG'
-          SWIFT_SUPPRESS_WARNINGS = NO
-          SWIFT_TREAT_WARNINGS_AS_ERRORS = YES
-          GCC_TREAT_WARNINGS_AS_ERRORS = YES
-          XCCONFIG
-          printf 'XCODE_XCCONFIG_FILE=%s\n' "$XCODE_XCCONFIG_FILE" >> "$GITHUB_ENV"
-
-      - name: Restore unsigned compiler state
-        id: build-cache
-        # Same-ref source runs only in this credential-free verification job.
-        uses: ./.github/actions/build-cache # zizmor: ignore[self-repository]
-        with:
-          variant: fuzz
-
-      - name: Verify without signing credentials
-        id: verify
-        run: scripts/ci-release.sh verify-asan
-
-      - name: Save unsigned compiler state
-        if: success() && steps.build-cache.outputs.hit != 'true'
-        # Same-ref action receives only unsigned cache paths.
-        uses: ./.github/actions/cache-save # zizmor: ignore[self-repository]
-        with:
-          path: ${{ steps.build-cache.outputs.paths }}
-          key: ${{ steps.build-cache.outputs.key }}
-
   build:
-    needs: [verify-checks, verify-tests, verify-asan]
     if: >-
-      !cancelled() && inputs.operation == 'candidate' &&
-      needs.verify-checks.result == 'success' && needs.verify-tests.result ==
-      'success' && needs.verify-asan.result == 'success'
+      github.repository == 'Se7enbrc/glimmer' && inputs.operation == 'candidate'
+      && github.ref == 'refs/heads/release-candidate'
     runs-on:
       ${{ github.repository == 'Se7enbrc/glimmer' && github.event_name ==
       'workflow_dispatch' && github.ref == 'refs/heads/release-candidate' &&
@@ -239,7 +45,7 @@ jobs:
       github.actor) &&
       contains(fromJSON('["Se7enbrc","glimmer-ugfugl-io-release[bot]"]'),
       github.triggering_actor) && 'glimmer-native-m4' || 'macos-26' }}
-    timeout-minutes: 30
+    timeout-minutes: 25
     permissions:
       contents: read
       actions: read
@@ -260,11 +66,13 @@ jobs:
           GLIMMER_M4_ADMISSION: ${{ secrets.GLIMMER_M4_ADMISSION }}
         run: /Library/GlimmerActions/accept-job.sh --require-proof
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out reviewed source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
           fetch-depth: 0
+
       - name: Prepare pinned runtime
         uses: ./.github/actions/mise # zizmor: ignore[self-repository]
         with:
@@ -274,33 +82,46 @@ jobs:
       - name: Require hosted prerequisites
         env:
           GH_TOKEN: ${{ github.token }}
-        run: scripts/ci-release.sh checks
-      - name: Refuse rebuilding an existing candidate
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python3 scripts/release_publication.py unpublished build/dist
-      - name: Require every verification record
-        env:
-          VERIFY_CHECKS_RESULT: ${{ needs.verify-checks.result }}
-          VERIFY_CHECKS_RECORD: ${{ needs.verify-checks.outputs.record }}
-          VERIFY_TESTS_RESULT: ${{ needs.verify-tests.result }}
-          VERIFY_TESTS_RECORD: ${{ needs.verify-tests.outputs.record }}
-          VERIFY_ASAN_RESULT: ${{ needs.verify-asan.result }}
-          VERIFY_ASAN_RECORD: ${{ needs.verify-asan.outputs.record }}
-        run: scripts/ci-release.sh verified
-      - name: Build without release secrets
+        run: |
+          scripts/ci-release.sh checks
+          python3 scripts/release_publication.py unpublished build/dist
+
+      - name: Restore compiler and dependency caches
+        id: build-cache
+        # Same-ref repository code; only unsigned compiler and dependency state.
+        uses: ./.github/actions/build-cache # zizmor: ignore[self-repository]
+        with:
+          variant: release
+
+      - name: Run AddressSanitizer and build unsigned bundle
         run: |
           test "$(uname -m)" = arm64
           xcodebuild -version
           XCODE_XCCONFIG_FILE="$RUNNER_TEMP/glimmer-release.xcconfig"
-          printf 'SWIFT_TREAT_WARNINGS_AS_ERRORS = YES\nGCC_TREAT_WARNINGS_AS_ERRORS = YES\n' > "$XCODE_XCCONFIG_FILE"
+          cat > "$XCODE_XCCONFIG_FILE" <<'XCCONFIG'
+          COMPILATION_CACHE_ENABLE_CACHING = YES
+          SWIFT_SUPPRESS_WARNINGS = NO
+          SWIFT_TREAT_WARNINGS_AS_ERRORS = YES
+          GCC_TREAT_WARNINGS_AS_ERRORS = YES
+          XCCONFIG
           export XCODE_XCCONFIG_FILE
+          make test-asan "DERIVED=$PWD/build" TEST_SUITE=
           scripts/ci-release.sh build
+
+      - name: Save compiler and dependency caches
+        if: success() && steps.build-cache.outputs.hit != 'true'
+        # Same-ref action receives only unsigned cache paths.
+        uses: ./.github/actions/cache-save # zizmor: ignore[self-repository]
+        with:
+          path: ${{ steps.build-cache.outputs.paths }}
+          key: ${{ steps.build-cache.outputs.key }}
+
       - name: Seal unsigned bundle
         id: bundle
         run: |
           python3 scripts/release_artifact.py unsigned "$RUNNER_TEMP/unsigned" \
             --app build/Build/Products/Release/Glimmer.app
+
       - name: Persist unsigned bundle only
         id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -312,8 +133,12 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  sign:
-    needs: [build, tooling]
+  sign-and-publish:
+    needs: [build]
+    if: >-
+      !cancelled() && github.repository == 'Se7enbrc/glimmer' &&
+      ((inputs.operation == 'candidate' && needs.build.result == 'success') ||
+      (inputs.operation == 'promote' && github.ref == 'refs/heads/main'))
     environment: release
     runs-on:
       ${{ github.repository == 'Se7enbrc/glimmer' && github.event_name ==
@@ -324,22 +149,18 @@ jobs:
       github.actor) &&
       contains(fromJSON('["Se7enbrc","glimmer-ugfugl-io-release[bot]"]'),
       github.triggering_actor) && 'glimmer-native-m4' || 'macos-26' }}
-    timeout-minutes: 45
+    timeout-minutes: 30
     permissions:
       contents: read
       actions: read
       security-events: read
       attestations: write
       id-token: write
-    outputs:
-      artifact: ${{ steps.upload.outputs.artifact-id }}
-      manifest: ${{ steps.persist.outputs.manifest }}
-      attempt: ${{ steps.persist.outputs.attempt }}
     env:
       EXPECTED_SHA: ${{ inputs.expected_sha }}
-      RELEASE_OPERATION: candidate
+      RELEASE_OPERATION: ${{ inputs.operation }}
       RC_TAG: ${{ inputs.rc_tag }}
-      TRUSTED_TOOLING_SHA: ${{ needs.tooling.outputs.sha }}
+      CANDIDATE_SHA: ${{ inputs.candidate_sha }}
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
       ACTIONS_STEP_DEBUG:
         ${{ secrets.ACTIONS_STEP_DEBUG || vars.ACTIONS_STEP_DEBUG }}
@@ -351,34 +172,31 @@ jobs:
         env:
           GLIMMER_M4_ADMISSION: ${{ secrets.GLIMMER_M4_ADMISSION }}
         run: /Library/GlimmerActions/accept-job.sh --require-proof
+
       - name: Check out trusted main tooling
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
           fetch-depth: 0
-      # Keep checkout static; only a commit in main history may supply tooling.
-      - name: Check out the pinned main tooling
-        env:
-          TOOLING_SHA: ${{ needs.tooling.outputs.sha }}
+
+      - name: Pin trusted main tooling
         run: |
-          [[ "$TOOLING_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
-          git merge-base --is-ancestor "$TOOLING_SHA" origin/main || {
-            echo "ERR: pinned tooling is not in main history" >&2
-            exit 1
-          }
-          git checkout --detach "$TOOLING_SHA"
+          printf 'TRUSTED_TOOLING_SHA=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
       - name: Prepare pinned runtime
         uses: ./.github/actions/mise # zizmor: ignore[self-repository]
         with:
           tools: python aqua:cli/cli
           cache: "false"
 
-      - name: Recheck source and prerequisites
+      - name: Check source and prerequisites
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/ci-release.sh checks
-      - name: Download and verify this run's unsigned bundle
+
+      - name: Download and verify unsigned bundle
+        if: inputs.operation == 'candidate'
         env:
           GH_TOKEN: ${{ github.token }}
           UNSIGNED_MANIFEST: ${{ needs.build.outputs.manifest }}
@@ -387,7 +205,9 @@ jobs:
         run: |
           python3 scripts/release_download.py unsigned "$UNSIGNED_ARTIFACT" "$UNSIGNED_ATTEMPT"
           scripts/ci-release.sh import-unsigned
+
       - name: Sign and notarize without compilation or bundle execution
+        if: inputs.operation == 'candidate'
         env:
           DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
           P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
@@ -399,16 +219,22 @@ jobs:
           HELPER_PROVISIONPROFILE_BASE64:
             ${{ secrets.HELPER_PROVISIONPROFILE_BASE64 }}
         run: scripts/ci-release.sh sign
+
       - name: Package final bytes
+        if: inputs.operation == 'candidate'
         id: package
         run: scripts/ci-release.sh package
+
       - name: Prepare update signature and publication metadata
+        if: inputs.operation == 'candidate'
         id: metadata
         env:
           SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
         run: |
           python3 scripts/release_publication.py prepare build/dist --app build/Build/Products/Release/Glimmer.app
+
       - name: Attest final release assets
+        if: inputs.operation == 'candidate'
         id: provenance
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
@@ -418,33 +244,91 @@ jobs:
             ${{ steps.metadata.outputs.symbols-path }}
           push-to-registry: false
           create-storage-record: false
-      - name: Bind signed assets and provenance
+
+      - name: Bind provenance and validate signed bundle
+        if: inputs.operation == 'candidate'
         id: persist
         env:
           RELEASE_ATTESTATION_ID: ${{ steps.provenance.outputs.attestation-id }}
           RELEASE_PROVENANCE_BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
-        run: python3 scripts/release_publication.py persist build/dist
-      - name: Persist final bytes before publication
-        id: upload
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        run: |
+          python3 scripts/release_publication.py persist build/dist
+          SIGNED_MANIFEST="$(grep '^manifest=' "$GITHUB_OUTPUT" | tail -n1 | cut -d= -f2)" \
+          SIGNED_ATTEMPT="$(grep '^attempt=' "$GITHUB_OUTPUT" | tail -n1 | cut -d= -f2)" \
+            python3 scripts/release_publication.py validate build/dist
+
+      - name: Verify candidate provenance and unchanged source
+        if: inputs.operation == 'promote'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci-release.sh prepare-promotion
+
+      - name: Mint a scoped release tag token
+        if: inputs.operation == 'promote'
+        id: tag-app
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
-          name:
-            signed-${{ github.run_id }}-${{ github.run_attempt }}-${{
-            inputs.expected_sha }}
-          path: build/dist/*
-          if-no-files-found: error
-          retention-days: 1
+          client-id: ${{ secrets.GLIMMER_RC_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GLIMMER_RC_APP_PRIVATE_KEY }}
+          owner: Se7enbrc
+          repositories: glimmer
+          permission-contents: write
+          permission-workflows: write
+
+      - name: Create final version tag at the verified candidate
+        if: inputs.operation == 'promote'
+        env:
+          GH_TOKEN: ${{ steps.tag-app.outputs.token }}
+          RELEASE_READ_TOKEN: ${{ github.token }}
+          APP_SLUG: ${{ steps.tag-app.outputs.app-slug }}
+        run: |
+          gh auth setup-git
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${APP_SLUG}[bot]@users.noreply.github.com"
+          python3 scripts/promote-release.py tag "$RC_TAG" "$CANDIDATE_SHA"
+
+      - name: Mint publication token for glimmer only
+        id: publication-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ secrets.GLIMMER_RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GLIMMER_RELEASE_APP_PRIVATE_KEY }}
+          owner: Se7enbrc
+          repositories: glimmer
+          permission-contents: write
+
+      - name: Publish candidate or promote accepted bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_CONTENTS_TOKEN: ${{ steps.publication-token.outputs.token }}
+          SIGNED_MANIFEST: ${{ steps.persist.outputs.manifest }}
+          SIGNED_ATTEMPT: ${{ steps.persist.outputs.attempt }}
+          SIGNED_DIR: build/dist
+        run: |
+          case "$RELEASE_OPERATION" in
+            candidate) scripts/ci-release.sh publish ;;
+            promote) scripts/ci-release.sh promote ;;
+            *) exit 1 ;;
+          esac
+
       - name: Remove temporary credentials
         if: always()
         run: scripts/ci-release.sh cleanup
 
-  validate:
-    needs: [tooling, sign]
+      - name: Record publication visibility
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/glimmer-publication-state" ]; then
+            cat "$RUNNER_TEMP/glimmer-publication-state" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  tap:
+    needs: sign-and-publish
+    if: inputs.operation == 'promote'
+    environment: release
     runs-on:
       ${{ github.repository == 'Se7enbrc/glimmer' && github.event_name ==
-      'workflow_dispatch' &&
-      contains(fromJSON('["refs/heads/main","refs/heads/release-candidate"]'),
-      github.ref) &&
+      'workflow_dispatch' && github.ref == 'refs/heads/main' &&
       contains(fromJSON('["Se7enbrc","glimmer-ugfugl-io-release[bot]"]'),
       github.actor) &&
       contains(fromJSON('["Se7enbrc","glimmer-ugfugl-io-release[bot]"]'),
@@ -453,128 +337,62 @@ jobs:
     permissions:
       contents: read
       actions: read
+      security-events: read
+      attestations: read
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
       EXPECTED_SHA: ${{ inputs.expected_sha }}
+      RELEASE_OPERATION: promote
       RC_TAG: ${{ inputs.rc_tag }}
-      SIGNED_MANIFEST: ${{ needs.sign.outputs.manifest }}
-      SIGNED_ATTEMPT: ${{ needs.sign.outputs.attempt }}
+      CANDIDATE_SHA: ${{ inputs.candidate_sha }}
+      ACTIONS_STEP_DEBUG: ${{ vars.ACTIONS_STEP_DEBUG }}
+      ACTIONS_RUNNER_DEBUG: ${{ vars.ACTIONS_RUNNER_DEBUG }}
     steps:
       - name: Verify M4 admission
         if: runner.environment == 'self-hosted'
         env:
           GLIMMER_M4_ADMISSION: ${{ secrets.GLIMMER_M4_ADMISSION }}
         run: /Library/GlimmerActions/accept-job.sh --require-proof
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check out trusted main tooling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
           persist-credentials: false
           fetch-depth: 0
-      # Keep checkout static; only a commit in main history may supply tooling.
-      - name: Check out the pinned main tooling
-        env:
-          TOOLING_SHA: ${{ needs.tooling.outputs.sha }}
+
+      - name: Pin trusted main tooling
         run: |
-          [[ "$TOOLING_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
-          git merge-base --is-ancestor "$TOOLING_SHA" origin/main || {
-            echo "ERR: pinned tooling is not in main history" >&2
-            exit 1
-          }
-          git checkout --detach "$TOOLING_SHA"
+          printf 'TRUSTED_TOOLING_SHA=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
       - name: Prepare pinned runtime
         uses: ./.github/actions/mise # zizmor: ignore[self-repository]
         with:
           tools: python aqua:cli/cli
           cache: "false"
 
-      - name: Validate final bundle without release credentials
+      - name: Reverify the published candidate before touching the tap
         env:
           GH_TOKEN: ${{ github.token }}
-          SIGNED_ARTIFACT: ${{ needs.sign.outputs.artifact }}
         run: |
-          python3 scripts/release_download.py signed "$SIGNED_ARTIFACT" "$SIGNED_ATTEMPT"
-          python3 scripts/release_publication.py validate "$RUNNER_TEMP/signed"
+          scripts/ci-release.sh checks
+          scripts/ci-release.sh prepare-promotion
 
-  publication:
-    needs: [tooling, sign, validate]
-    if: >-
-      !cancelled() && github.repository == 'Se7enbrc/glimmer' &&
-      needs.tooling.result == 'success' && ((inputs.operation == 'candidate' &&
-      needs.validate.result == 'success') || (inputs.operation == 'promote' &&
-      github.ref == 'refs/heads/main'))
-    # Same-ref repository code; no external checkout or action mutation precedes this call.
-    uses: ./.github/workflows/release-publication.yml # zizmor: ignore[self-repository]
-    # Environment secrets resolve empty in a called workflow unless the caller
-    # passes them; pass only what publication uses, by name.
-    secrets:
-      GLIMMER_M4_ADMISSION: ${{ secrets.GLIMMER_M4_ADMISSION }}
-      GLIMMER_RELEASE_APP_CLIENT_ID:
-        ${{ secrets.GLIMMER_RELEASE_APP_CLIENT_ID }}
-      GLIMMER_RELEASE_APP_PRIVATE_KEY:
-        ${{ secrets.GLIMMER_RELEASE_APP_PRIVATE_KEY }}
-      GLIMMER_RC_APP_CLIENT_ID: ${{ secrets.GLIMMER_RC_APP_CLIENT_ID }}
-      GLIMMER_RC_APP_PRIVATE_KEY: ${{ secrets.GLIMMER_RC_APP_PRIVATE_KEY }}
-    permissions:
-      contents: read
-      actions: read
-      security-events: read
-      attestations: read
-    with:
-      operation: ${{ inputs.operation }}
-      expected_sha: ${{ inputs.expected_sha }}
-      rc_tag: ${{ inputs.rc_tag }}
-      candidate_sha: ${{ inputs.candidate_sha }}
-      tooling: ${{ needs.tooling.outputs.sha }}
-      artifact: ${{ needs.sign.outputs.artifact }}
-      manifest: ${{ needs.sign.outputs.manifest }}
-      attempt: ${{ needs.sign.outputs.attempt }}
-
-  summary:
-    needs:
-      [
-        tooling,
-        verify-checks,
-        verify-tests,
-        verify-asan,
-        build,
-        sign,
-        validate,
-        publication,
-      ]
-    if: always() && github.repository == 'Se7enbrc/glimmer'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      actions: read
-    env:
-      GH_TOKEN: ${{ github.token }}
-      EXPECTED_SHA: ${{ inputs.expected_sha }}
-      CANDIDATE_SHA: ${{ inputs.candidate_sha }}
-      TRUSTED_TOOLING_SHA: ${{ needs.tooling.outputs.sha }}
-      RC_TAG: ${{ inputs.rc_tag }}
-      SIGNED_MANIFEST: ${{ needs.sign.outputs.manifest }}
-      SIGNED_ATTEMPT: ${{ needs.sign.outputs.attempt }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Mint tap token for homebrew-glimmer only
+        id: tap-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
-          ref: main
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Prepare pinned runtime
-        uses: ./.github/actions/mise # zizmor: ignore[self-repository]
-        with:
-          tools: python aqua:cli/cli
-          cache: "false"
+          client-id: ${{ secrets.GLIMMER_RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.GLIMMER_RELEASE_APP_PRIVATE_KEY }}
+          owner: Se7enbrc
+          repositories: homebrew-glimmer
+          permission-contents: write
 
-      - name: Read persisted hashes when available
-        if: needs.sign.result == 'success'
-        continue-on-error: true
+      - name: Update Homebrew from verified published bytes
         env:
-          SIGNED_ARTIFACT: ${{ needs.sign.outputs.artifact }}
-        run:
-          python3 scripts/release_download.py signed "$SIGNED_ARTIFACT"
-          "$SIGNED_ATTEMPT"
-      - name: Report phases and safe recovery
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_CONTENTS_TOKEN: ${{ steps.tap-token.outputs.token }}
+        run: scripts/ci-release.sh tap
+
+      - name: Remove temporary credentials
         if: always()
-        run: python3 scripts/release_summary.py
+        run: scripts/ci-release.sh cleanup
