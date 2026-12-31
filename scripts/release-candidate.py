@@ -21,7 +21,6 @@ import xml.etree.ElementTree as ET
 from release_validation import SPARKLE, validate_feed
 from release_candidate_kind import parse_tag
 from release_progress import progress
-import candidate_reservation
 
 SCRIPTS = Path(__file__).resolve().parent
 SPEC = importlib.util.spec_from_file_location("release_checks", SCRIPTS / "release-checks.py")
@@ -32,7 +31,12 @@ BRANCH = "release-candidate"
 # Candidate workflows execute before protected tooling takes over, so these must already be reviewed on main.
 RELEASE_PATHS = (
     '.github/workflows/release.yml',
-    '.github/workflows/release-publication.yml',
+    '.github/workflows/verify.yml',
+    '.github/workflows/codeql.yml',
+    '.github/workflows/testflight.yml',
+    '.github/actions/build-cache/action.yml',
+    '.github/actions/cache-save/action.yml',
+    '.github/actions/mise/action.yml',
     'scripts/ci-release.sh',
     'scripts/release-checks.py',
     'scripts/release_publication.py',
@@ -40,33 +44,22 @@ RELEASE_PATHS = (
     'scripts/release_validation.py',
     'scripts/release_candidate_kind.py',
     'scripts/release_symbols.py',
-    'scripts/candidate_reservation.py',
-    'scripts/candidate_delivery.py',
     'scripts/release_progress.py',
-    '.github/workflows/candidate-delivery.yml',
-    '.github/workflows/verify.yml',
     'scripts/verify-changed.py',
-    '.github/workflows/codeql.yml',
-    '.github/workflows/ios-testflight-build.yml',
     'scripts/ios-testflight.py',
     'scripts/ios-testflight-artifact.py',
     'scripts/ios-testflight-sign.py',
-    '.github/actions/build-cache/action.yml',
-    '.github/workflows/portable-checks.yml',
     'scripts/ci-checks.mk',
     'scripts/mac-test-products.mk',
     'scripts/ci-local.py',
-    'scripts/acceptance_ledger.py',
     'scripts/ci-test-results.py',
     'scripts/codeql-swiftc.sh',
     'scripts/test-scripts.py',
-    '.github/actions/cache-save/action.yml',
     'scripts/cache-budget.py',
     'mise.toml',
     'mise.lock',
     '.mise/locks',
     'hk.pkl',
-    '.github/actions/mise/action.yml',
     'scripts/mise-exec.sh',
     'scripts/check-data.py',
     'scripts/check-python-imports.py',
@@ -76,8 +69,8 @@ RELEASE_PATHS = (
     'scripts/check-secrets.sh',
     'scripts/check-private-keys.sh',
 )
-POLL_SECONDS = 60
-TIMEOUT_SECONDS = 90 * 60
+POLL_SECONDS = 30
+TIMEOUT_SECONDS = 45 * 60
 
 
 def output(args, message=None, timeout=300):
@@ -102,7 +95,7 @@ def remote_refs(*patterns):
     refs = {}
     for line in output(["git", "ls-remote", "origin", *patterns], "couldn't list origin's refs").splitlines():
         sha, ref = line.split("\t")
-        refs[ref.removesuffix("^{}")] = sha  # Peeled lines follow and win.
+        refs[ref.removesuffix("^{}")] = sha
     return refs
 
 
@@ -119,7 +112,7 @@ def show(url, dry_run, pr=None):
     if dry_run:
         return
     if pr:
-        body = f"Release candidate dispatched: {url}\n\nApprove the protected `release` deployment there to build it."
+        body = f"Release candidate dispatched: {url}\n\nApprove the protected `release` deployment there to sign and publish it."
         output(["gh", "pr", "comment", str(pr), "--body", body], "couldn't comment the run on the pull request")
     elif sys.platform == "darwin":
         subprocess.run(["open", url], timeout=30)
@@ -152,6 +145,13 @@ def checks_pending(sha, update, timeout):
     return any(latest.get(name, {}).get("status") != "completed" for name in names)
 
 
+def remaining(deadline):
+    seconds = deadline - time.monotonic()
+    if seconds <= 0:
+        raise ValueError('release wait timed out; inspect the linked runs before retrying')
+    return seconds
+
+
 def wait_for_checks(sha, dry_run):
     deadline = time.monotonic() + TIMEOUT_SECONDS
     label = f'integration checks for {sha}: https://github.com/{CHECKS.REPO}/commit/{sha}/checks'
@@ -176,68 +176,13 @@ def wait_for_checks(sha, dry_run):
         raise ValueError('integration checks timed out; inspect the linked runs before retrying')
 
 
-def remaining(deadline):
-    seconds = deadline - time.monotonic()
-    if seconds <= 0:
-        raise ValueError('release wait timed out; inspect the linked runs before retrying')
-    return seconds
-
-
 def prepare_reviewed(sha, dry_run, pr=None):
-    _, held = candidate_reservation.snapshot()
-    if not held or held['state'] != 'reserved' or held['sha'] != sha:
-        wait_for_checks(sha, dry_run)
-        if pr and output(["gh", "pr", "view", str(pr), "--json", "headRefOid", "-q", ".headRefOid"],
-                         "couldn't read the pull request head") != sha:
-            raise ValueError(f"pull request #{pr} moved past {sha[:12]}; its new head gets its own candidate")
-    prepare_candidate(sha, dry_run)
-
-
-def candidate_runs(sha, workflow):
-    with progress(f'{workflow} runs for {sha}: https://github.com/{CHECKS.REPO}/actions/workflows/{workflow}', 60):
-        pages = CHECKS.api(f"actions/workflows/{workflow}/runs?head_sha={sha}&per_page=100")
-    if any(page.get("total_count", 0) >= 1000 for page in pages):
-        raise ValueError("candidate run search may be truncated")
-    return [run for page in pages for run in page.get("workflow_runs", [])
-            if run.get("event") == "workflow_dispatch" and run.get("head_branch") == BRANCH
-            and run.get("head_sha") == sha and run.get("display_title") != "Release acceptance"]
-
-
-def prepare_candidate(sha, dry_run):
-    fresh = candidate_reservation.reserve(sha, dry_run, CHECKS)
-    minimum = {}
-    links = set()
-    for workflow in CHECKS.REQUIRED:
-        runs = candidate_runs(sha, workflow.rsplit("/", 1)[1])
-        links.update(f"https://github.com/{CHECKS.REPO}/actions/runs/{run['id']}" for run in runs)
-        if fresh or not runs:
-            minimum[workflow] = max((run["id"] for run in runs), default=0)
-            step(dry_run, ["gh", "workflow", "run", workflow.rsplit("/", 1)[1], "--ref", BRANCH],
-                 f"couldn't dispatch {workflow}; reservation retained, rerun the cutter")
-    if dry_run:
-        print("Would wait up to 45 min for direct candidate Verify, CodeQL processing and alert checks")
-        return
-    deadline = time.monotonic() + 45 * 60
-    urls = ', '.join(sorted(links)) or f'https://github.com/{CHECKS.REPO}/actions?query=branch%3Arelease-candidate'
-    label = f'candidate Verify and CodeQL for {sha}: {urls}'
-    with progress(label, 45 * 60) as update:
-        while time.monotonic() < deadline:
-            try:
-                with CHECKS.read_budget(deadline):
-                    for workflow, previous in minimum.items():
-                        runs = candidate_runs(sha, workflow.rsplit("/", 1)[1])
-                        links.update(f"https://github.com/{CHECKS.REPO}/actions/runs/{run['id']}" for run in runs)
-                        update(f'{workflow}: ' + ', '.join(
-                            f"https://github.com/{CHECKS.REPO}/actions/runs/{run['id']}" for run in runs))
-                        if not any(run["id"] > previous for run in runs):
-                            raise CHECKS.ChecksPending(f"waiting for dispatched {workflow}")
-                    CHECKS.check(sha, candidate=True)
-                    remaining(deadline)
-                return
-            except CHECKS.ChecksPending as error:
-                update(f"Waiting for candidate evidence: {error}; runs: {', '.join(sorted(links))}")
-            time.sleep(min(POLL_SECONDS, max(0, deadline - time.monotonic())))
-        raise ValueError("candidate checks timed out; reservation retained, rerun failed jobs or resume the cutter")
+    wait_for_checks(sha, dry_run)
+    if pr and output(["gh", "pr", "view", str(pr), "--json", "headRefOid", "-q", ".headRefOid"],
+                     "couldn't read the pull request head") != sha:
+        raise ValueError(f"pull request #{pr} moved past {sha[:12]}; its new head gets its own candidate")
+    step(dry_run, ["git", "push", "--force", "origin", f"{sha}:refs/heads/{BRANCH}"],
+         f"couldn't update {BRANCH} to {sha[:12]}")
 
 
 def wait_for_release(sha, before):
@@ -284,7 +229,6 @@ def candidate_tag(version, build, sha, tags, diagnostic):
                 raise ValueError("source already has a different candidate kind; bump the build and commit first")
             current.append((number, name))
         elif is_diagnostic:
-            # Off-feed diagnostics still consume a build identity.
             output(["git", "fetch", "--quiet", "origin", f"refs/tags/{name}"], "cannot read diagnostic source")
             config = output(["git", "show", f"{tags[name]}:Glimmer/Version.xcconfig"],
                             "cannot read diagnostic build number")
@@ -299,7 +243,6 @@ def candidate_tag(version, build, sha, tags, diagnostic):
 
 def cut(dry_run, ci_sha=None, pr=None, diagnostic=False, prepare_only=False, source_only=False):
     if ci_sha:
-        # CI never checks out the pull request; it reads the candidate commit from history.
         sha, branch = ci_sha, f"pull request #{pr}"
         output(["git", "cat-file", "-e", f"{sha}^{{commit}}"], f"commit {sha[:12]} is not in this clone")
     else:
@@ -311,7 +254,7 @@ def cut(dry_run, ci_sha=None, pr=None, diagnostic=False, prepare_only=False, sou
     if prepare_only:
         prepare_reviewed(sha, dry_run)
         state = "would be prepared" if dry_run else "prepared"
-        print(f"Candidate {sha} {state} for credential-free iOS archive dispatch on {BRANCH}")
+        print(f"Candidate {sha} {state} for TestFlight archive dispatch on {BRANCH}")
         return
     config = output(["git", "show", f"{sha}:Glimmer/Version.xcconfig"], "couldn't read the candidate version")
     values = dict(re.findall(r"^(MARKETING_VERSION|CURRENT_PROJECT_VERSION)\s*=\s*(\S+)\s*$", config, re.M))
@@ -337,7 +280,6 @@ def cut(dry_run, ci_sha=None, pr=None, diagnostic=False, prepare_only=False, sou
     prepare_reviewed(sha, dry_run, pr if ci_sha else None)
     if tag not in tags:
         if ci_sha and not local:
-            # The release app tags as itself; its token and the run's attestation identify it.
             step(dry_run, ["git", "tag", "-a", tag, sha, "-m", tag], "couldn't create the candidate tag")
         elif not local:
             step(dry_run, ["git", "tag", "-s", tag, sha, "-m", tag], "tag signing failed; refusing an unsigned tag")
@@ -359,7 +301,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dry-run", action="store_true", help="print every step without pushing, tagging or dispatching")
     parser.add_argument("--source-only", action="store_true", help="pre-push source checks; requires --dry-run")
-    parser.add_argument("--prepare-only", action="store_true", help="reserve and scan for iOS without tagging or releasing Mac")
+    parser.add_argument("--prepare-only", action="store_true", help="prepare release-candidate branch for TestFlight")
     parser.add_argument("--diagnostic", action="store_true", help="manual-install diagnostic candidate; never promoted")
     parser.add_argument("--ci-sha", help="CI only: the labelled pull request head to cut")
     parser.add_argument("--pr", type=int, help="CI only: the pull request to comment the run on")

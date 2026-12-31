@@ -81,15 +81,12 @@ before committing. Older worktrees must remain usable during migration.
   [ownership](docs/APPLE_REPOSITORY.md).
 - `make verify`: Actionlint, the SPDX notice check, strict SwiftLint,
   release-tool tests, `make test` and protocol fuzz tests under
-  AddressSanitizer. Verify selects PR jobs by changed inputs. Main and RC run
-  the complete `macOS` gate and reuse Mac test products on macOS 26 and 15.
-  Render/UI and comprehensive journeys are one explicit, resumable acceptance
-  pass per feature release, not a gate on every push or RC. The release owner
-  selects affected reruns; retained receipts name the source actually tested.
-  Candidates still require exact-commit `macOS` and CodeQL plus the Release
-  workflow's sanitizer checks.
-  `make ci-local SHARD=mac|core|render|journeys|acceptance` reproduces hosted
-  test filters and coverage with Xcode 26.6; see
+  AddressSanitizer. Verify selects PR jobs by changed inputs and runs Apple
+  checks in one M4 job. Main runs the complete `macOS` gate; CodeQL runs on
+  `main` pushes and weekly on schedule. Candidates require exact-commit `macOS`
+  verification and no open CodeQL alerts on `main`, plus the Release workflow's
+  sanitizer checks. `make ci-local SHARD=mac|core|render|journeys|acceptance`
+  reproduces hosted test filters and coverage with Xcode 26.6; see
   [local reproduction](docs/CONTRIBUTING.md#hosted-verification-and-local-reproduction).
   There must be no compiler warnings.
 - `make preflight`: the pre-push gate, including `make ci-parity` with Xcode
@@ -116,13 +113,14 @@ Signing material lives outside the repo, in
 `make app`, `make test` and `make verify` never touch it. Never read, print,
 copy or change it.
 
-Release candidates require successful hosted Verify and all three CodeQL jobs
-for the exact reviewed commit before any candidate build. Build candidates on
-the dedicated `release-candidate` branch through the Release workflow, then
-install and manually test that published artifact before merging. Promotion
-reuses its exact DMG and ZIP; never rebuild accepted bytes. An enrolled tester
-keeps `GlimmerUpdateChannel=rc` across releases. See docs/RELEASE.md for the
-complete procedure and protected-environment requirements.
+Release candidates require successful hosted Verify (`macOS`) for the exact
+reviewed commit and no open CodeQL alerts on `main` before any candidate build.
+Build candidates on the dedicated `release-candidate` branch through the Release
+workflow, then install and manually test that published artifact before merging.
+Promotion reuses its exact DMG and ZIP; never rebuild accepted bytes. An
+enrolled tester keeps `GlimmerUpdateChannel=rc` across releases. See
+docs/RELEASE.md for the complete procedure and protected-environment
+requirements.
 
 Hosted releases use the approved copies in Doppler project `glimmer`, config
 `release`, synced to the protected GitHub `release` environment. The workflow

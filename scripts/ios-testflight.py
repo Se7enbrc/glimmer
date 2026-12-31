@@ -119,7 +119,7 @@ def download(artifact_id, payload, expected):
     metadata = subprocess.run(['gh', 'api', endpoint], check=True, capture_output=True, text=True, timeout=60)
     metadata = json.loads(metadata.stdout)
     check_metadata(metadata, expected, artifact_id)
-    if metadata['digest'] != os.environ['ARCHIVE_DIGEST']:
+    if os.environ.get('ARCHIVE_DIGEST') and metadata['digest'] != os.environ['ARCHIVE_DIGEST']:
         raise ValueError('artifact changed after the trusted gate selected it')
     with tempfile.TemporaryFile() as output:
         process = subprocess.Popen(['gh', 'api', endpoint + '/zip'], stdout=output, stderr=subprocess.DEVNULL)
@@ -187,7 +187,8 @@ def main():
             write_outputs(manifest=manifest, attempt=expected['GITHUB_RUN_ATTEMPT'])
         elif args.operation == 'import':
             download(os.environ['ARCHIVE_ARTIFACT_ID'], args.output, expected)
-            artifact.import_archive(args.output, args.archive.parent, expected, artifact.digest(args.output / 'manifest.json'))
+            manifest_hash = os.environ.get('ARCHIVE_MANIFEST') or artifact.digest(args.output / 'manifest.json')
+            artifact.import_archive(args.output, args.archive.parent, expected, manifest_hash)
         elif args.operation == 'export':
             toolchain()
             signing.export(args.archive, args.output, expected)

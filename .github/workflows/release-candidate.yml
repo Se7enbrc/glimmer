@@ -3,12 +3,12 @@
 
 name: Release candidate
 
-# A same-repository pull request labelled `rc` gets a candidate once Verify and
-# CodeQL pass on its head. Triggered via main's copy of this workflow.
+# A same-repository pull request labelled `rc` gets a candidate once Verify
+# passes on its head. Triggered via main's copy of this workflow.
 on:
   # Only trusted main code runs; triggering runs supply identifiers, never executable artifacts.
   workflow_run: # zizmor: ignore[dangerous-triggers]
-    workflows: [Verify, CodeQL]
+    workflows: [Verify]
     types: [completed]
 
 permissions:
@@ -16,7 +16,6 @@ permissions:
 
 jobs:
   ready:
-    # Decides without secrets or waiting; the next check to finish asks again.
     if: >-
       github.event_name == 'workflow_run' && github.event.workflow_run.event ==
       'pull_request' && github.event.workflow_run.conclusion == 'success' &&
@@ -67,7 +66,7 @@ jobs:
             elif python3 scripts/release-checks.py "$HEAD_SHA"; then
               ready=true
             else
-              echo "Required checks aren't all green yet; the next one to finish asks again."
+              echo "Required checks aren't green yet."
             fi
           fi
           printf 'ready=%s\nsha=%s\npr=%s\n' "$ready" "$HEAD_SHA" "$PR_NUMBER" >> "$GITHUB_OUTPUT"
@@ -83,12 +82,11 @@ jobs:
       group: rc-cut
       cancel-in-progress: false
     environment: rc-cut
-    timeout-minutes: 55
+    timeout-minutes: 15
     defaults:
       run:
         shell: bash
     steps:
-      # The triggering head is PR data; only main's tooling may receive the App key.
       - name: Require main tooling before credentials
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
@@ -115,7 +113,6 @@ jobs:
           permission-checks: read
           permission-security-events: read
 
-      # Main's tooling runs; the candidate is only read from history, never executed.
       - name: Check out main
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

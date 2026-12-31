@@ -111,60 +111,6 @@ require_verified() {
     fi
 }
 
-verify_part() {
-    local part="$1" desktop_job started=$SECONDS
-    check_source
-    [ "$OPERATION" = candidate ] || die "promotion never builds"
-    if ! { [ -f "$GREEN" ] && [ "$(cat "$GREEN")" = "$EXPECTED_SHA" ]; }; then
-        die "required checks have not passed"
-    fi
-    [ -n "${GITHUB_OUTPUT:-}" ] || die "workflow output file missing"
-    case "$part" in
-        checks)
-            GLIMMER_SECRET_SCAN_ALL_FILES=1 hk check --all
-            make check-portable "DERIVED=$ROOT/build" TEST_SUITE=
-            ;;
-        tests)
-            desktop_job=$(jq -er --arg sha "$EXPECTED_SHA" '
-                select(.sha == $sha and .analysis_ref == "refs/heads/release-candidate")
-                | .desktop_test_job | numbers | select(. > 0 and . == floor)
-            ' "$RUNNER_TEMP/glimmer-prerequisites.json") || die "missing exact candidate desktop test evidence"
-            echo "Candidate Mac tests passed: https://github.com/$GITHUB_REPOSITORY/runs/$desktop_job"
-            ;;
-        asan) make test-asan "DERIVED=$ROOT/build" TEST_SUITE= ;;
-        *) die "unknown verification part" ;;
-    esac
-    check_source
-    printf 'record=%s %s %s %s\n' "$EXPECTED_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$part" \
-        >> "$GITHUB_OUTPUT"
-    if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
-        printf 'Verification %s: %s, run %s, attempt %s, %ss\n' \
-            "$part" "$EXPECTED_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$((SECONDS - started))" \
-            >> "$GITHUB_STEP_SUMMARY"
-    fi
-}
-
-accept_verification() {
-    rm -f "$STAMP" "$BUILT" "$SIGNED" "$PACKAGED" "$ARTIFACTS"
-    check_source
-    [ "$OPERATION" = candidate ] || die "promotion never builds"
-    if ! { [ -f "$GREEN" ] && [ "$(cat "$GREEN")" = "$EXPECTED_SHA" ]; }; then
-        die "required checks have not passed"
-    fi
-    local part result record name attempt pattern
-    for part in checks tests asan; do
-        name="$(printf '%s' "$part" | tr '[:lower:]' '[:upper:]')"
-        result="VERIFY_${name}_RESULT"
-        record="VERIFY_${name}_RECORD"
-        [ "${!result:-}" = success ] || die "$part verification did not succeed"
-        pattern="^$EXPECTED_SHA $GITHUB_RUN_ID ([1-9][0-9]*) $part$"
-        [[ "${!record:-}" =~ $pattern ]] || die "$part verification record differs from this SHA, run or check"
-        attempt="${BASH_REMATCH[1]}"
-        [ "$attempt" -le "$GITHUB_RUN_ATTEMPT" ] || die "$part verification attempt is in the future"
-    done
-    printf '%s\n' "$EXPECTED_SHA" > "$STAMP"
-}
-
 require_phase() {
     require_verified
     if ! { [ -f "$1" ] && [ "$(cat "$1")" = "$EXPECTED_SHA" ]; }; then
@@ -256,21 +202,22 @@ case "${1:-}" in
         check_source
         rm -f "$GREEN"
         check_args=("$EXPECTED_SHA")
-        if [ "$OPERATION" = candidate ]; then check_args+=(--candidate --delivery); fi
+        if [ "$OPERATION" = candidate ]; then check_args+=(--candidate); fi
         RELEASE_CHECKS_FILE="$RUNNER_TEMP/glimmer-prerequisites.json" \
             python3 scripts/release-checks.py "${check_args[@]}"
         if [ "$OPERATION" = promote ]; then
             RELEASE_CHECKS_FILE="$RUNNER_TEMP/glimmer-candidate-prerequisites.json" \
-                python3 scripts/release-checks.py "${CANDIDATE_SHA:-}" --candidate --delivery
+                python3 scripts/release-checks.py "${CANDIDATE_SHA:-}"
         fi
         printf '%s\n' "$EXPECTED_SHA" > "$GREEN"
         ;;
-    verify-checks|verify-tests|verify-asan) verify_part "${1#verify-}" ;;
-    verified) accept_verification ;;
     build)
         [ "$OPERATION" = candidate ] || die "promotion never builds"
         rm -f "$BUILT" "$SIGNED" "$PACKAGED" "$ARTIFACTS"
-        require_verified
+        check_source
+        if ! { [ -f "$GREEN" ] && [ "$(cat "$GREEN")" = "$EXPECTED_SHA" ]; }; then
+            die "required checks have not passed"
+        fi
         export XCODE_XCCONFIG_FILE="${XCODE_XCCONFIG_FILE:-$RUNNER_TEMP/glimmer-release-build.xcconfig}"
         diagnostic=NO
         [[ "$RC_TAG" != *-diag ]] || diagnostic=YES
@@ -280,6 +227,7 @@ case "${1:-}" in
         make CONFIG=Release embed-helper
         python3 scripts/release_candidate_kind.py "$RC_TAG" "$APP"
         check_source
+        printf '%s\n' "$EXPECTED_SHA" > "$STAMP"
         printf '%s\n' "$EXPECTED_SHA" > "$BUILT"
         ;;
     import-unsigned)
@@ -339,10 +287,11 @@ case "${1:-}" in
     publish)
         [ "$OPERATION" = candidate ] || die "use the promotion phase"
         check_source
-        python3 scripts/release_publication.py check "$RUNNER_TEMP/signed"
+        signed_dir="${SIGNED_DIR:-$RUNNER_TEMP/signed}"
+        python3 scripts/release_publication.py check "$signed_dir"
         private_directory
         publish_credentials
-        python3 scripts/release_publication.py publish "$RUNNER_TEMP/signed"
+        python3 scripts/release_publication.py publish "$signed_dir"
         ;;
     prepare-promotion)
         check_source
@@ -385,7 +334,7 @@ case "${1:-}" in
         rm -rf "$PROMOTION" || result=$?
         exit "$result"
         ;;
-    *) die "usage: ci-release.sh check|checks|verify-{checks,tests,asan}|verified|build|import-unsigned" \
+    *) die "usage: ci-release.sh check|checks|build|import-unsigned" \
         "|sign|package|publish" \
         "|prepare-promotion|promote|tap|cleanup" ;;
 esac

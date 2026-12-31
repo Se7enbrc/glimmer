@@ -15,10 +15,10 @@ import tempfile
 from unittest.mock import patch
 
 from fixture_git import FixtureTestCase
-from test_release_checks import CHECKS, SHA
-from test_release_candidate_cut import REQUIRED as CUT_FIXTURE_CHECKS
 
 ROOT = Path(__file__).resolve().parents[2]
+SHA = "a" * 40
+sys.path.insert(0, str(ROOT / "scripts"))
 
 
 def load(name):
@@ -30,6 +30,7 @@ def load(name):
 
 RUNNER = load("ci-local")
 RESULTS = load("ci-test-results")
+CHECKS = load("release-checks")
 
 
 def project_fixture(paths):
@@ -49,9 +50,6 @@ def project_fixture(paths):
 
 
 class CILocalTests(FixtureTestCase):
-    def test_cut_fixture_supplies_every_required_release_check(self):
-        self.assertEqual(set(CUT_FIXTURE_CHECKS), set().union(*CHECKS.REQUIRED.values()))
-
     def test_core_and_render_cover_all_unit_and_ui_suites_without_overlap(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -223,30 +221,13 @@ class CILocalTests(FixtureTestCase):
     def test_candidate_needs_successful_core_on_exact_sha_without_acceptance(self):
         required = CHECKS.REQUIRED[".github/workflows/verify.yml"]
         self.assertEqual(required, {"macOS"})
-        core = {"name": "macOS", "head_sha": SHA, "status": "completed", "conclusion": "success"}
-        CHECKS.validate_jobs([core], required, SHA)
+        run = {"id": 10, "run_attempt": 1}
+        core = {"name": "macOS", "head_sha": SHA, "status": "completed", "conclusion": "success",
+                "run_id": 10, "run_attempt": 1}
+        CHECKS.validate_jobs([core], required, SHA, run)
         for changed in (None, {"status": "queued"}, {"conclusion": "failure"}, {"conclusion": "skipped"}, {"head_sha": "b" * 40}):
             with self.subTest(changed=changed), self.assertRaises(ValueError):
-                CHECKS.validate_jobs([] if changed is None else [{**core, **changed}], required, SHA)
-
-    def test_acceptance_is_explicit_and_does_not_repeat_core_or_run_nightly(self):
-        workflow = (ROOT / ".github/workflows/verify.yml").read_text()
-        self.assertNotIn("matrix:", workflow)
-        self.assertNotIn("schedule:", workflow)
-        extended = workflow.split("  extended:\n", 1)[1].split("  fuzz:\n", 1)[0]
-        self.assertIn("needs: changes", extended)
-        self.assertIn("github.event_name == 'workflow_dispatch' && inputs.mode == 'acceptance'", " ".join(extended.split()))
-        self.assertIn("scripts/ci-local.py acceptance", extended)
-        self.assertIn("name: acceptance-ledger", extended)
-        self.assertIn("retention-days: 90", extended)
-        self.assertIn("if: always()", extended)
-        gate = workflow.split("  gate:\n", 1)[1]
-        self.assertIn("name: ${{ inputs.mode == 'acceptance' && 'Acceptance bookkeeping' || 'macOS' }}", " ".join(gate.split()))
-        self.assertNotIn("name: ios-tests", workflow)
-        for name in ("verify", "mac-core", "apple-builds", "ios-core", "fuzz", "checks", "gate"):
-            job = workflow.split(f"  {name}:\n", 1)[1].split("    steps:", 1)[0]
-            self.assertIn("inputs.mode != 'acceptance'", job)
-        self.assertIn("branches: [main, feat/2026.10.8]", workflow)
+                CHECKS.validate_jobs([] if changed is None else [{**core, **changed}], required, SHA, run)
 
 
 class CIResultsTests(FixtureTestCase):

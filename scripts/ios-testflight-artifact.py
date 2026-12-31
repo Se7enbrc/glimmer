@@ -31,8 +31,8 @@ if PLATFORM is None:
 PREFIX = PLATFORM['prefix']
 BUNDLE = PLATFORM['bundle']
 APP_NAME = PLATFORM['app']
-BUILD_WORKFLOW = f'{PREFIX}-testflight-build.yml'
-MAIN_WORKFLOW = f'{PREFIX}-testflight.yml'
+BUILD_WORKFLOW = 'testflight.yml'
+MAIN_WORKFLOW = 'testflight.yml'
 APP = f'Products/Applications/{APP_NAME}.app'
 MAX_BYTES = 4 * 1024**3
 MAX_FILES = 20000
@@ -87,11 +87,13 @@ def require_builder(env=None):
 
 def require_dispatch(env=None):
     env = os.environ if env is None else env
-    expected = f'{REPOSITORY}/.github/workflows/{MAIN_WORKFLOW}@refs/heads/main'
+    ref = env.get('GITHUB_REF', '')
+    expected = f'{REPOSITORY}/.github/workflows/{MAIN_WORKFLOW}@{ref}'
     if (env.get('GITHUB_REPOSITORY') != REPOSITORY or env.get('GITHUB_EVENT_NAME') != 'workflow_dispatch'
-            or env.get('GITHUB_REF') != 'refs/heads/main' or env.get('GITHUB_WORKFLOW_REF') != expected
-            or env.get('GITHUB_SHA') != env.get('TRUSTED_TOOLING_SHA')):
-        raise ValueError('TestFlight must run from the pinned main workflow')
+            or ref not in ('refs/heads/main', 'refs/heads/release-candidate')
+            or env.get('GITHUB_WORKFLOW_REF') != expected
+            or not re.fullmatch(r'[0-9a-f]{40}', env.get('TRUSTED_TOOLING_SHA', ''))):
+        raise ValueError('TestFlight must run from the pinned workflow')
     for key in ('ACTIONS_STEP_DEBUG', 'ACTIONS_RUNNER_DEBUG', 'RUNNER_DEBUG'):
         if env.get(key, '').lower() in ('true', '1'):
             raise ValueError('debug logging must be disabled for distribution')

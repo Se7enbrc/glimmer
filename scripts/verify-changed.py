@@ -50,11 +50,7 @@ APPLE_LAYOUT = ("Package.swift", "GlimmerEngine", "iOS/Makefile")
 FULL = {"native", "mac", "package", "device", "ios", "tvos", "fuzz"}
 JOB_TASKS = {
     "checks": {"portable"},
-    "verify": {"native"},
-    "mac-core": {"desktop"},
-    "apple-builds": {"package", "device"},
-    "ios-core": {"ios"},
-    "tvos-core": {"tvos"},
+    "apple": {"native", "mac", "package", "device", "ios", "tvos"},
     "fuzz": {"fuzz"},
 }
 
@@ -71,7 +67,6 @@ def pr_tasks(paths, base, ios_project, mac_project):
             continue
         if path.startswith(("Glimmer/", "GlimmerTests/", "helper/", "LoginHelper/")) and path.endswith(".swift"):
             tasks.add("mac")
-            # iOS compiles selected sources and fixtures from the Mac tree.
             if Path(path).name in ios_project or "PBXFileSystemSynchronizedRootGroup" in ios_project:
                 tasks.add("ios")
                 if not path.startswith("GlimmerTests/"):
@@ -87,19 +82,15 @@ def pr_tasks(paths, base, ios_project, mac_project):
             if not path.startswith("tvOS/GlimmerTests/"):
                 tasks.add("device")
         elif path.startswith("scripts/tests/") or path in {"renovate.json", ".markdownlint.json", ".prettierignore"}:
-            # The portable and native tooling suites exercise these inputs.
             continue
         elif path.startswith("fuzz/") or path == "scripts/fuzz.sh":
             tasks.add("fuzz")
         else:
-            # Shared engine, toolchain, project membership or an unknown input.
             return FULL.copy()
     return tasks
 
 
 def changed_paths(base):
-    # On pull_request checkout, HEAD is the merge result and its first parent
-    # is the base tested by GitHub. Compare those exact trees, including deletions.
     if not re.fullmatch(r"[0-9a-f]{40}", base or ""):
         return []
     try:
@@ -116,21 +107,12 @@ def plan(event, base, ref):
     if any(layout) and not all(layout):
         raise ValueError("Incomplete Apple project layout")
     apple = all(layout)
+    tasks = FULL.copy()
     if event == "pull_request":
         paths = changed_paths(base)
         ios_project = (ROOT / "iOS/Glimmer.xcodeproj/project.pbxproj").read_text() if apple else ""
         mac_project = (ROOT / "Glimmer.xcodeproj/project.pbxproj").read_text()
         tasks = pr_tasks(paths, base, ios_project, mac_project)
-    else:
-        # Light in the Verify workflow: PRs are selective, and main
-        # pushes only build-check the native tree. A release-candidate
-        # also runs mac-core (desktop), which the release's
-        # verify-tests step consumes as desktop_test_job evidence.
-        # The full battery lives in the actual release
-        # (release.yml candidate / promote), not in every RC cut.
-        tasks = {"native"}
-        if ref == "release-candidate":
-            tasks.add("desktop")
     if not apple:
         tasks.difference_update(("ios", "device", "package"))
     tasks.add("portable")
