@@ -324,6 +324,14 @@ final class AppModel {
             }
         }
     }
+    /// Paste-as-text chord (default ⌃V). Read live via a provider like the others.
+    var pasteTextHotkey: HotkeyChord = .defaultPasteText {
+        didSet {
+            if let data = try? JSONEncoder().encode(pasteTextHotkey) {
+                settingsDefaults.set(data, forKey: "pasteTextHotkey")
+            }
+        }
+    }
     /// The running stream is showing as the mini player.
     var isMiniPlayer = false
     var controllerQuitChord: ControllerQuitChord { .startSelectL1R1 }
@@ -510,6 +518,8 @@ final class AppModel {
         _releaseInputHotkey = HotkeyChord.persistedReleaseInput(defaults: defaults)
         _miniPlayerHotkey = Self.persistedDecoded("miniPlayerHotkey", HotkeyChord.self,
             defaults: defaults) ?? miniPlayerHotkey
+        _pasteTextHotkey = Self.persistedDecoded("pasteTextHotkey", HotkeyChord.self,
+            defaults: defaults) ?? pasteTextHotkey
         _showStreamStats = Self.persistedBool("showStreamStats", defaults: defaults) ?? showStreamStats
         _streamStatsCorner = .persisted(defaults: defaults)
         // Missing or unknown overlay preferences keep their declared defaults.

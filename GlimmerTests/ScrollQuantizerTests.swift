@@ -14,14 +14,16 @@ import Testing
 
 struct ScrollQuantizerTests {
 
-    @Test func wheelUnitsPassThroughUnbanked() {
+    @Test func wheelEventsSendOneNotchEach() {
         var wheel = ScrollQuantizer()
         // Accelerated wheel events from a trace: fractions of a notch, then more.
-        #expect(wheel.consumeVertical(12, precise: false) == 12)
-        #expect(wheel.consumeVertical(103, precise: false) == 103)
-        #expect(wheel.consumeVertical(393, precise: false) == 393)
-        #expect(wheel.consumeVertical(-240, precise: false) == -240)
-        #expect(wheel.consumeHorizontal(40, precise: false) == 40)
+        // One wheel event is one detent, so the amount is ignored.
+        #expect(wheel.consumeVertical(12, precise: false) == 120)
+        #expect(wheel.consumeVertical(103, precise: false) == 120)
+        #expect(wheel.consumeVertical(393, precise: false) == 120)
+        #expect(wheel.consumeVertical(-240, precise: false) == -120)
+        #expect(wheel.consumeHorizontal(40, precise: false) == 120)
+        #expect(wheel.consumeVertical(0, precise: false) == 0)
     }
 
     @Test func preciseSlicesAreBankedIntoNotches() {

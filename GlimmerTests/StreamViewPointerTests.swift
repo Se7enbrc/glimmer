@@ -266,14 +266,14 @@ struct StreamViewPointerTests {
 
     // MARK: Scroll
 
-    @Test func wheelNotchesPassThroughUnchanged() throws {
+    @Test func wheelNotchesSendOneNotchEach() throws {
         let (forwarder, backend, _) = rig()
         defer { forwarder.detach() }
         let view = try #require(forwarder.inputView)
         forwarder.isMouseCaptured = true
         view.scrollWheel(with: try scroll(.line, dy: 1))
         view.scrollWheel(with: try scroll(.line, dy: -2, dx: 1))
-        #expect(backend.pointer == [.scroll(120), .scroll(-240), .hScroll(120)])
+        #expect(backend.pointer == [.scroll(120), .scroll(-120), .hScroll(120)])
     }
 
     /// Precise slices bank into whole notches; a finished gesture drops the remainder.

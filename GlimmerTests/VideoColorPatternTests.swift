@@ -38,7 +38,9 @@ struct VideoColorPatternTests {
             #expect(color.primaries == primaries as String)
             #expect(color.transfer == transfer as String)
             #expect(color.matrix == matrix as String)
-            #expect(color.range == kCVPixelFormatComponentRange_VideoRange as String)
+            #expect(color.range == ((format & StreamProtocol.VIDEO_FORMAT_MASK_AV1) != 0
+                ? kCVPixelFormatComponentRange_FullRange as String
+                : kCVPixelFormatComponentRange_VideoRange as String))
             #expect(color.makeColorSpace() != nil)
             #expect(decoder.isHDRActive == hdr)
             #expect(layer.dynamicRangeLabel == (hdr ? highRangeLabel : "standard"))

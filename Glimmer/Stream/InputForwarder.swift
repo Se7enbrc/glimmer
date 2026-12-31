@@ -169,6 +169,9 @@ public final class InputForwarder {
     package var miniPlayerHotkeyProvider: (@MainActor () -> HotkeyChord) = { .defaultMiniPlayer }
     public var onMiniPlayerHotkey: (@MainActor () -> Void)?
 
+    /// Paste-as-text chord, read live like the other client chords.
+    package var pasteTextHotkeyProvider: (@MainActor () -> HotkeyChord) = { .defaultPasteText }
+
     /// Mini player: no hover grab, a click takes the pointer. Set live by
     /// `setMiniPlayer` (InputForwarder+WindowPointer.swift).
     var isMiniPlayer = false

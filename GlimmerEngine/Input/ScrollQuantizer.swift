@@ -12,13 +12,19 @@ package struct ScrollQuantizer {
     private var horizontal = 0
 
     /// Units to send now: whole notches of a precise device's running total
-    /// (same sign), or a wheel's units as they came.
+    /// (same sign), or one whole notch per wheel event, regardless of the
+    /// acceleration curve macOS applied to the amount.
     package mutating func consumeVertical(_ units: Int, precise: Bool) -> Int {
-        precise ? Self.consume(units, residual: &vertical) : units
+        precise ? Self.consume(units, residual: &vertical) : Self.wheelNotch(units)
     }
 
     package mutating func consumeHorizontal(_ units: Int, precise: Bool) -> Int {
-        precise ? Self.consume(units, residual: &horizontal) : units
+        precise ? Self.consume(units, residual: &horizontal) : Self.wheelNotch(units)
+    }
+
+    private static func wheelNotch(_ units: Int) -> Int {
+        guard units != 0 else { return 0 }
+        return units > 0 ? Self.notch : -Self.notch
     }
 
     /// A finished gesture never banks into the next one.
