@@ -68,8 +68,8 @@ class AppleVerificationTests(FixtureTestCase):
         for name in ("verify", "apple-builds", "ios-core", "tvos-core", "mac-core"):
             job = re.split(r"\n  [a-z][a-z-]*:\n", verify.split(f"  {name}:\n")[1])[0]
             self.assertIn("runs-on: ${{ needs.changes.outputs.apple_runner }}", job)
-                self.assertNotIn("GLIMMER_M4_ADMISSION", job.split("    steps:\n")[0])
-                self.assertLess(job.index("--require-proof"), job.index("actions/checkout@"))
+            self.assertNotIn("GLIMMER_M4_ADMISSION", job.split("    steps:\n")[0])
+            self.assertLess(job.index("--require-proof"), job.index("actions/checkout@"))
 
         extended = verify.split("  extended:\n")[1].split("\n  fuzz:\n")[0]
         self.assertIn("runs-on: ${{ needs.changes.outputs.apple_runner }}", extended)

@@ -94,4 +94,3 @@ class VerificationTimeoutTests(FixtureTestCase):
                 self.assertEqual(RUNNER.run(command, log, timeout=1), 124)
                 self.assertIn("before timeout", log.read_text())
                 self.assertIn("process group terminated", log.read_text())
-
