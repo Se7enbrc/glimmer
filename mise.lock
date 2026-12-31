@@ -178,6 +178,7 @@ specifiers = ["4.0.0-alpha.13"]
 version = "7.18.1"
 backend = "pipx:coverage"
 specifiers = ["7.18.1"]
+uv = { path = ".mise/locks/pipx-coverage/7.18.1", digest = "sha256:6be531f097131916ccc3924dc6e5705fd4c253544bb0a3ed8ff2d34997188e9d" }
 
 [[tools."pipx:yamllint"]]
 version = "1.38.0"
