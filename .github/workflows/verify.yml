@@ -142,14 +142,10 @@ jobs:
 
       - name: Build and test Mac app
         if: contains(fromJSON(needs.changes.outputs.tasks), 'mac')
+        env:
+          XCTEST_DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
         timeout-minutes: 15
-        run: |
-          if [[ "$RUNNER_ENVIRONMENT" == self-hosted ]]; then
-            # Headless M4 pods lack com.apple.testmanagerd.control for Mac app-hosted XCTest.
-            python3 scripts/ci-local.py mac --build-only
-          else
-            python3 scripts/ci-local.py mac
-          fi
+        run: python3 scripts/ci-local.py mac
 
       - name: Build and test the source package
         if: contains(fromJSON(needs.changes.outputs.tasks), 'package')

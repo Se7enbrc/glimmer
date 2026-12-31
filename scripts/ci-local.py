@@ -427,7 +427,10 @@ def main():
         manifests(ROOT / "build", "Glimmer")
         if args.build_only:
             return 0
-        status = run(["make", "test-run", "COVERAGE=1", "TEST_FLAGS=" + " ".join(test_flags(args.diagnostic_retry))], folder / "mac.log")
+        test_run = ["make", "test-run", "COVERAGE=1", "TEST_FLAGS=" + " ".join(test_flags(args.diagnostic_retry))]
+        if test_driver := os.environ.get("XCTEST_DEVELOPER_DIR"):
+            test_run.append(f"DEVELOPER_DIR={test_driver}")
+        status = run(test_run, folder / "mac.log")
         status = status or receipt_status(ROOT / "build/coverage/swift/glimmer.xcresult")
         subprocess.run([sys.executable, "scripts/ci-test-results.py", "mac", "build/coverage/swift/glimmer.xcresult",
                         str(folder / "mac.log"), str(status), "--coverage", "build/coverage/swift/summary.md"], check=True)
