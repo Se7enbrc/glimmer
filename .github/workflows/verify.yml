@@ -123,7 +123,9 @@ jobs:
           printf 'XCODE_XCCONFIG_FILE=%s\n' "$XCODE_XCCONFIG_FILE" >> "$GITHUB_ENV"
 
       - name: Restore compiler and dependency caches
-        if: contains(fromJSON(needs.changes.outputs.tasks), 'mac')
+        if:
+          contains(fromJSON(needs.changes.outputs.tasks), 'mac') ||
+          contains(fromJSON(needs.changes.outputs.tasks), 'desktop')
         id: build-cache
         # Same-ref repository code; no external checkout or action mutation precedes this call.
         uses: ./.github/actions/build-cache # zizmor: ignore[self-repository]
@@ -131,7 +133,9 @@ jobs:
           variant: core
 
       - name: Build the shared Mac test products
-        if: contains(fromJSON(needs.changes.outputs.tasks), 'mac')
+        if:
+          contains(fromJSON(needs.changes.outputs.tasks), 'mac') ||
+          contains(fromJSON(needs.changes.outputs.tasks), 'desktop')
         timeout-minutes: 10
         run: |
           python3 scripts/ci-local.py mac --build-only
