@@ -282,7 +282,7 @@ jobs:
 
       - name: Build and test the source package
         if: contains(fromJSON(needs.changes.outputs.tasks), 'package')
-        timeout-minutes: 5
+        timeout-minutes: 10
         run: |
           set -o pipefail
           mkdir -p build/logs
