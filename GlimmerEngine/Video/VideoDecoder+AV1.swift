@@ -27,6 +27,10 @@ extension VideoDecoder {
         let codedWidth: Int
         let codedHeight: Int
         let color: ColorConfig
+        // The raw SEQUENCE_HEADER_OBU, header and size included, for configOBUs.
+        // VideoToolbox reads colour range only from this, not from the
+        // CMFormatDescription extensions or the in-band header (#290).
+        let sequenceHeaderOBU: Data
     }
 
     /// Walk the OBU stream, locate the first SEQUENCE_HEADER_OBU (type=1),
@@ -39,6 +43,7 @@ extension VideoDecoder {
         let bytes = [UInt8](data)
         var i = 0
         while i < bytes.count {
+            let obuStart = i
             // obu_header: forbidden(1)=0 | obu_type(4) | extension_flag(1)
             //           | has_size_field(1) | reserved(1)
             let header = bytes[i]
@@ -64,7 +69,8 @@ extension VideoDecoder {
             // OBU_SEQUENCE_HEADER = 1
             if obuType == 1 {
                 let payload = Array(bytes[i..<(i + payloadLen)])
-                return decodeSequenceHeader(payload)
+                let rawOBU = Data(bytes[obuStart..<(i + payloadLen)])
+                return decodeSequenceHeader(payload, rawOBU: rawOBU)
             }
             i += payloadLen
         }
@@ -88,7 +94,7 @@ extension VideoDecoder {
     }
 
     /// Walk §5.5.1 through color_config in spec order; later fields do not affect av1C or colour extensions.
-    nonisolated private func decodeSequenceHeader(_ payload: [UInt8]) -> AV1SeqHeader? {
+    nonisolated private func decodeSequenceHeader(_ payload: [UInt8], rawOBU: Data) -> AV1SeqHeader? {
         var reader = BitReader(bytes: payload)
         guard let seqProfile = reader.read(3) else { return nil }
         _ = reader.read(1)  // still_picture
@@ -117,7 +123,8 @@ extension VideoDecoder {
             subsamplingY: color.subsamplingY,
             codedWidth: frame.width,
             codedHeight: frame.height,
-            color: color)
+            color: color,
+            sequenceHeaderOBU: rawOBU)
     }
 
     /// §5.5.1 timing_info + decoder_model_info + operating_points loop (the

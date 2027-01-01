@@ -34,7 +34,11 @@ package struct VideoColorDescription: Equatable, @unchecked Sendable {
         var values: [String: Any] = [
             kCVImageBufferColorPrimariesKey as String: primaries,
             kCVImageBufferTransferFunctionKey as String: transfer,
-            kCVImageBufferYCbCrMatrixKey as String: matrix
+            kCVImageBufferYCbCrMatrixKey as String: matrix,
+            // The display layer derives range from the pixel format (420v) when
+            // no attachment is present, so a computed FullRange tag must travel
+            // on the buffer itself or AV1 gets expanded a second time (#290).
+            "CVImageBufferComponentRange": range
         ]
         if let gamma { values[kCVImageBufferGammaLevelKey as String] = gamma }
         attachments = values as CFDictionary

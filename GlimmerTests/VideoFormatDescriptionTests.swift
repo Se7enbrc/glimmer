@@ -155,12 +155,14 @@ struct VideoFormatDescriptionTests {
         decoder.streamWidth = 1920
         decoder.streamHeight = 1080
         // Profile 1 (High), 10-bit, 4:4:4: high_bitdepth set, both subsampling bits clear.
-        #expect(decoder.rebuildAV1FormatDescription(obuData: AV1SequenceHeaderTests.sequenceHeader(decoderModel: false)))
+        let obu = AV1SequenceHeaderTests.sequenceHeader(decoderModel: false)
+        #expect(decoder.rebuildAV1FormatDescription(obuData: obu))
         let format = try #require(decoder.formatDescription)
         #expect(CMFormatDescriptionGetMediaSubType(format) == kCMVideoCodecType_AV1)
         let size = CMVideoFormatDescriptionGetDimensions(format)
         #expect(size.width == 1920 && size.height == 1080)
-        #expect(av1cAtom(format) == [0x81, 0x20, 0x40, 0x00])
+        // The 4-byte record is followed by configOBUs: the sequence header OBU.
+        #expect(av1cAtom(format) == [0x81, 0x20, 0x40, 0x00] + [UInt8](obu))
     }
 
     @Test func av1SequenceHeaderAfterTemporalDelimiterIsFound() {
@@ -168,9 +170,10 @@ struct VideoFormatDescriptionTests {
         decoder.streamWidth = 640
         decoder.streamHeight = 360
         let temporalDelimiter = Data([0x12, 0x00])
-        let obus = temporalDelimiter + AV1SequenceHeaderTests.sequenceHeader(decoderModel: true)
+        let sequenceHeader = AV1SequenceHeaderTests.sequenceHeader(decoderModel: true)
+        let obus = temporalDelimiter + sequenceHeader
         #expect(decoder.rebuildAV1FormatDescription(obuData: obus))
-        #expect(av1cAtom(decoder.formatDescription) == [0x81, 0x20, 0x40, 0x00])
+        #expect(av1cAtom(decoder.formatDescription) == [0x81, 0x20, 0x40, 0x00] + [UInt8](sequenceHeader))
     }
 
     @Test func av1WithoutSequenceHeaderFallsBackToNegotiatedMain() {
