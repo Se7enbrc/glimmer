@@ -64,13 +64,18 @@ build_twice() {
     local rev
     rev="$(git -C "$REPO_ROOT" rev-parse HEAD)"
     git -C "$REPO_ROOT" diff --quiet HEAD || echo "note: uncommitted changes stay out of both clones" >&2
-    for n in a b; do
-        rm -rf "${work:?}/${n:?}"
-        git clone -q --no-checkout "$REPO_ROOT" "$work/$n"
-        git -C "$work/$n" checkout -q "$rev"
-        make -C "$work/$n" CONFIG=Release app embed-helper
-    done
-    compare "$work/a/$APP" "$work/b/$APP"
+    # Build both copies in the same directory, sequentially. Anything that embeds
+    # the source path (DWARF, __FILE__, module caches) then sees identical
+    # inputs, so a difference is a real nondeterminism, not a path artifact.
+    rm -rf "${work:?}/build" "${work:?}/a" "${work:?}/b"
+    git clone -q --no-checkout "$REPO_ROOT" "$work/build"
+    git -C "$work/build" checkout -q "$rev"
+    make -C "$work/build" CONFIG=Release app embed-helper
+    cp -Rp "$work/build/$APP" "$work/a"
+    make -C "$work/build" clean >/dev/null
+    make -C "$work/build" CONFIG=Release app embed-helper
+    cp -Rp "$work/build/$APP" "$work/b"
+    compare "$work/a" "$work/b"
 }
 
 case "${1:-}" in
