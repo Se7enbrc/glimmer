@@ -196,9 +196,9 @@ private struct ControllerSettingsFocus: ViewModifier {
 
     func body(content: Content) -> some View {
         #if os(macOS)
-        // Tab navigation needs .tab; controller focus drives @FocusState directly,
-        // which .edit alone covers, but Tab from a plain first responder never lands.
-        content.focusable(false).focusable(true, interactions: [.edit, .tab]).focused($focused)
+        // .edit alone covers programmatic controller focus, but Tab from a
+        // plain first responder never lands, so stay fully focusable.
+        content.focusable(true).focused($focused)
             .background(ControllerLayoutFocusControl(enabled: enabled, focused: focused,
                 focus: { focused = $0 }, activate: action))
             .onKeyPress(.space) {
