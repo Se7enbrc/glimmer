@@ -6,6 +6,18 @@
     <description>Glimmer auto-update feed</description>
     <language>en</language>
     <item>
+      <title>2026.12.2 (RC 18)</title>
+      <description><![CDATA[
+<ul><li>Fix stream window reveal and full-screen presentation-options restore races when switching between full screen and the mini-player.</li><li>Fix video decoder teardown, frame pacing cadence, audio cushion memory persistence, and reconnect input rebinding edge cases.</li><li>Fix controller battery failure logging across consecutive streams and guard Mac input-thread timing setup.</li><li>Fix Apple TV disconnecting before stream teardown finishes and leave the game running on Disconnect so resuming works without restarting the app.</li><li>Fix pressing B on a game controller exiting an active Apple TV stream.</li><li>Avoid duplicate cancellation on timed-out control-channel connections.</li><li>Fix Steam Controller rumble, duplicate controller input when Steam starts during a stream, and native 1:1 passthrough without Glimmer's Controller Mouse Mode hijacking Start/trackpad input.</li><li>Fix Steam Controller trackpad movement and clicks on older Sunshine hosts.</li></ul>
+]]></description>
+      <pubDate>Fri, 01 Jan 2027 11:47:57 GMT</pubDate>
+      <sparkle:version>20261073</sparkle:version>
+      <sparkle:shortVersionString>2026.12.2</sparkle:shortVersionString>
+      <sparkle:channel>rc</sparkle:channel>
+      <sparkle:minimumSystemVersion>15.7</sparkle:minimumSystemVersion>
+      <enclosure url="https://github.com/Se7enbrc/glimmer/releases/download/2026.12.2-rc.18/Glimmer-2026.12.2.zip" type="application/octet-stream" sparkle:edSignature="covKahaVogOYj/jPaB4Rpr1kl4qP5M6ChDBAU34YeV1ofZtmadIellZ6+a3+FSTBTdb3Tg4H2fc4TIihfUQPCw==" length="8506929" />
+    </item>
+    <item>
       <title>2026.12.2 (RC 17)</title>
       <description><![CDATA[
 <ul><li>Fix stream window reveal and full-screen presentation-options restore races when switching between full screen and the mini-player.</li><li>Fix video decoder teardown, frame pacing cadence, audio cushion memory persistence, and reconnect input rebinding edge cases.</li><li>Fix controller battery failure logging across consecutive streams and guard Mac input-thread timing setup.</li><li>Fix Apple TV disconnecting before stream teardown finishes and leave the game running on Disconnect so resuming works without restarting the app.</li><li>Fix pressing B on a game controller exiting an active Apple TV stream.</li><li>Avoid duplicate cancellation on timed-out control-channel connections.</li><li>Fix Steam Controller rumble, duplicate controller input when Steam starts during a stream, and native 1:1 passthrough without Glimmer's Controller Mouse Mode hijacking Start/trackpad input.</li><li>Fix Steam Controller trackpad movement and clicks on older Sunshine hosts.</li></ul>
