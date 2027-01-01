@@ -34,7 +34,11 @@ package struct VideoColorDescription: Equatable, @unchecked Sendable {
         var values: [String: Any] = [
             kCVImageBufferColorPrimariesKey as String: primaries,
             kCVImageBufferTransferFunctionKey as String: transfer,
-            kCVImageBufferYCbCrMatrixKey as String: matrix
+            kCVImageBufferYCbCrMatrixKey as String: matrix,
+            // The display layer derives range from the pixel format (420v) when
+            // no attachment is present, so a computed FullRange tag must travel
+            // on the buffer itself or AV1 gets expanded a second time (#290).
+            "CVImageBufferComponentRange": range
         ]
         if let gamma { values[kCVImageBufferGammaLevelKey as String] = gamma }
         attachments = values as CFDictionary
@@ -92,11 +96,14 @@ extension VideoDecoder {
 
     // VT can convert full-range input to video-range output. The output format owns its range.
     // AV1 is the exception: AMF emits full-range samples but marks the sequence
-    // header as limited, so a 420v output must be tagged full range or the
-    // display layer expands the samples a second time.
+    // header as limited, so a 420v output must be tagged with the negotiated
+    // range or the display layer expands the samples a second time. Use the
+    // request, not the header, since the header is the thing lying (#290).
     nonisolated func outputColorRange(for pixelFormat: OSType) -> String {
         if (streamVideoFormat & StreamProtocol.VIDEO_FORMAT_MASK_AV1) != 0 {
-            return kCVPixelFormatComponentRange_FullRange as String
+            return requestedColorRange == .full
+                ? kCVPixelFormatComponentRange_FullRange as String
+                : kCVPixelFormatComponentRange_VideoRange as String
         }
         return pixelFormatRanges.withLock { ranges in
             if let cached = ranges[pixelFormat] { return cached }

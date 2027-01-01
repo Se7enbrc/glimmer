@@ -41,6 +41,9 @@ struct VideoColorPatternTests {
             #expect(color.range == ((format & StreamProtocol.VIDEO_FORMAT_MASK_AV1) != 0
                 ? kCVPixelFormatComponentRange_FullRange as String
                 : kCVPixelFormatComponentRange_VideoRange as String))
+            // The range must travel on the buffer, not only in the description:
+            // a 420v output would otherwise be expanded a second time (#290).
+            #expect(CVBufferCopyAttachment(buffer, "CVImageBufferComponentRange" as CFString, nil) as? String == color.range)
             #expect(color.makeColorSpace() != nil)
             #expect(decoder.isHDRActive == hdr)
             #expect(layer.dynamicRangeLabel == (hdr ? highRangeLabel : "standard"))

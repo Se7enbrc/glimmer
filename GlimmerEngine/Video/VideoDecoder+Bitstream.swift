@@ -148,6 +148,10 @@ extension VideoDecoder {
                 | (subsamplingX << 3) | (subsamplingY << 2))
         // initial_presentation_delay_present(1) + reserved(7)
         av1cBytes.append(0x00)
+        // configOBUs: the sequence header OBU itself. VideoToolbox reads
+        // colour range from here, so a 4-byte header alone leaves AV1 limited
+        // regardless of the FullRangeVideo extension (#290).
+        if let parsed { av1cBytes.append(contentsOf: parsed.sequenceHeaderOBU) }
 
         let av1cData = Data(av1cBytes) as CFData
 
