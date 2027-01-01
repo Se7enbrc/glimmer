@@ -5,6 +5,10 @@ name: Reproducible build
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/compare-builds.sh'
+      - '.github/workflows/reproducible.yml'
   schedule:
     - cron: "30 11 1 * *"
 
@@ -15,7 +19,8 @@ jobs:
   compare:
     name: Build twice and compare
     if:
-      github.repository == 'Se7enbrc/glimmer' && github.ref == 'refs/heads/main'
+      github.repository == 'Se7enbrc/glimmer' &&
+        (github.ref == 'refs/heads/main' || github.event_name == 'pull_request')
     runs-on: glimmer-native-m4
     timeout-minutes: 60
     env:
