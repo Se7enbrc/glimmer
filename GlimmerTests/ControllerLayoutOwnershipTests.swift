@@ -114,17 +114,17 @@ struct ControllerLayoutOwnershipTests {
         window.makeKeyAndOrderFront(nil)
         try await Task.sleep(for: .milliseconds(200))
         window.makeFirstResponder(window.contentView)
-        ControllerLayoutNavigationHub.send(.down, to: window, postEvent: { window.sendEvent($0) })
-        try await Task.sleep(for: .milliseconds(100))
-        ControllerLayoutNavigationHub.send(.activate, to: window, postEvent: { window.sendEvent($0) })
+        // Tab key navigation depends on the Full Keyboard Access system setting,
+        // which CI runners leave off. Controllers drive focus directly instead,
+        // so exercise that path: hub.focus moves and activates without Tab.
+        #expect(ControllerLayoutNavigationHub.shared.focus(.down, in: window))
+        #expect(ControllerLayoutNavigationHub.shared.focus(.activate, in: window))
         try await waitUntil { !selected.isEmpty }
-        ControllerLayoutNavigationHub.send(.down, to: window, postEvent: { window.sendEvent($0) })
-        try await Task.sleep(for: .milliseconds(100))
-        ControllerLayoutNavigationHub.send(.activate, to: window, postEvent: { window.sendEvent($0) })
+        #expect(ControllerLayoutNavigationHub.shared.focus(.down, in: window))
+        #expect(ControllerLayoutNavigationHub.shared.focus(.activate, in: window))
         try await waitUntil { selected.count == 2 }
-        ControllerLayoutNavigationHub.send(.down, to: window, postEvent: { window.sendEvent($0) })
-        try await Task.sleep(for: .milliseconds(100))
-        ControllerLayoutNavigationHub.send(.activate, to: window, postEvent: { window.sendEvent($0) })
+        #expect(ControllerLayoutNavigationHub.shared.focus(.down, in: window))
+        #expect(ControllerLayoutNavigationHub.shared.focus(.activate, in: window))
         try await waitUntil { selected.count == 3 }
         #expect(Set(selected) == ["first", "second", "toggle"])
     }
