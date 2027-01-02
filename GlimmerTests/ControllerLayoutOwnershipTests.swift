@@ -113,18 +113,24 @@ struct ControllerLayoutOwnershipTests {
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         try await Task.sleep(for: .milliseconds(200))
-        window.makeFirstResponder(window.contentView)
-        ControllerLayoutNavigationHub.send(.down, to: window, postEvent: { window.sendEvent($0) })
-        try await Task.sleep(for: .milliseconds(100))
-        ControllerLayoutNavigationHub.send(.activate, to: window, postEvent: { window.sendEvent($0) })
+        // Drive the controller hub directly: Tab from a plain first responder
+        // depends on Full Keyboard Access, which CI runners leave off.
+        let hub = ControllerLayoutNavigationHub.shared
+        func moveAndActivate() async throws {
+            var moved = false
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while !moved, ContinuousClock.now < deadline {
+                if hub.focus(.down, in: window) { moved = true; break }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            try #require(moved)
+            #expect(hub.focus(.activate, in: window))
+        }
+        try await moveAndActivate()
         try await waitUntil { !selected.isEmpty }
-        ControllerLayoutNavigationHub.send(.down, to: window, postEvent: { window.sendEvent($0) })
-        try await Task.sleep(for: .milliseconds(100))
-        ControllerLayoutNavigationHub.send(.activate, to: window, postEvent: { window.sendEvent($0) })
+        try await moveAndActivate()
         try await waitUntil { selected.count == 2 }
-        ControllerLayoutNavigationHub.send(.down, to: window, postEvent: { window.sendEvent($0) })
-        try await Task.sleep(for: .milliseconds(100))
-        ControllerLayoutNavigationHub.send(.activate, to: window, postEvent: { window.sendEvent($0) })
+        try await moveAndActivate()
         try await waitUntil { selected.count == 3 }
         #expect(Set(selected) == ["first", "second", "toggle"])
     }
